@@ -9,6 +9,7 @@ import base64
 import hashlib
 import json
 import mimetypes
+import os
 import secrets
 import socket
 import struct
@@ -403,7 +404,7 @@ def local_addresses() -> list[str]:
 async def main() -> None:
     parser = argparse.ArgumentParser(description="Class Break Clash game and room server")
     parser.add_argument("--host", default="0.0.0.0")
-    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8000")))
     args = parser.parse_args()
 
     server = await asyncio.start_server(handle_client, args.host, args.port)

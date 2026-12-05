@@ -96,6 +96,26 @@ window.CLASS_BREAK_CONFIG = {
 
 公开部署时不要提交密码、API 密钥或 `.env` 文件。`config.js` 中只应出现公开的服务器地址。
 
+## 部署联机后端
+
+仓库提供 [`render.yaml`](render.yaml)，可以把静态网页和 WebSocket 房间服务作为同一个 Docker Web Service 部署到 Render：
+
+1. 将最新代码推送到 GitHub 的 `main` 分支。
+2. 登录 [Render](https://render.com/)，选择 **New → Blueprint**。
+3. 连接 `luisfanglei/2615-who-is-king` 仓库并应用 `render.yaml`。
+4. 等待 `/healthz` 检查通过，使用 Render 提供的 `https://...onrender.com` 地址。
+5. 两个玩家打开同一个 Render 地址，即可创建/加入房间联机。
+
+Render 免费实例空闲后可能休眠，首次打开需要等待启动。已经建立的对局保存在服务进程内存中，服务重启后房间会消失。
+
+如果继续使用 GitHub Pages 作为前端，可将 Render 地址写进 `config.js`：
+
+```js
+window.CLASS_BREAK_CONFIG = {
+  onlineWsUrl: "wss://你的服务名.onrender.com/ws"
+};
+```
+
 ## 战斗机制
 
 - 轻击速度快，重击带位移并更容易破防。
