@@ -1160,6 +1160,22 @@ export class GameEngine {
           stun: attack.kind === "heavy" ? 0.28 : 0.17,
           wet: projectileProfile.wet || 0
         });
+        if (projectileProfile.kind === "bubble" || projectileProfile.kind === "bigbubble") {
+          const burstCount = projectileProfile.kind === "bigbubble" ? 8 : 5;
+          for (let i = 0; i < burstCount; i += 1) {
+            this.particles.push({
+              x: fighter.x + fighter.facing * random(18, 32),
+              y: fighter.y - random(34, 53),
+              vx: fighter.facing * random(25, 95),
+              vy: random(-48, 18),
+              life: random(0.2, 0.42),
+              maxLife: 0.42,
+              size: random(2, projectileProfile.kind === "bigbubble" ? 6 : 4),
+              color: Math.random() > 0.45 ? "#c8fbff" : "#5bcbd5",
+              gravity: 20
+            });
+          }
+        }
         this.callbacks.onSound?.("light");
       }
     }
@@ -1904,6 +1920,18 @@ export class GameEngine {
           charm: projectile.charm || 0,
           poison: projectile.poison || null
         }, "projectile");
+        if (["bubble", "bigbubble", "water"].includes(projectile.kind)) {
+          this.spawnHitSparks(
+            projectile.x,
+            projectile.y,
+            projectile.kind === "bigbubble" ? "#bffcff" : "#77e2e8",
+            projectile.kind === "water" ? 4 : projectile.kind === "bigbubble" ? 12 : 7
+          );
+          if (projectile.kind === "bigbubble") {
+            this.addFloater("哗啦！", projectile.x, projectile.y - 24, "#bffcff", 11);
+            this.shake = Math.max(this.shake, 4);
+          }
+        }
         if (projectile.kind === "doodle") {
           this.explosions.push({
             owner: projectile.owner,
@@ -2718,6 +2746,81 @@ export class GameEngine {
         ctx.beginPath();
         ctx.arc(4, 0, projectile.width / 2 - 4 + agePulse, -1.1, 1.1);
         ctx.stroke();
+      } else if (projectile.kind === "bubble" || projectile.kind === "bigbubble") {
+        const large = projectile.kind === "bigbubble";
+        const wobble = Math.sin(projectile.age * (large ? 11 : 18)) * (large ? 2 : 1);
+        const shimmer = 0.68 + Math.sin(projectile.age * 15) * 0.18;
+        ctx.translate(0, wobble);
+        if (!large) ctx.scale(1.32, 1.32);
+
+        ctx.globalAlpha = 0.2;
+        ctx.fillStyle = "#b8f7fb";
+        for (let i = 0; i < (large ? 5 : 3); i += 1) {
+          const trailX = -projectile.width * 0.72 - i * (large ? 10 : 7);
+          const trailY = Math.sin(projectile.age * 16 + i) * (2 + i);
+          const trailSize = Math.max(2, (large ? 7 : 4) - i);
+          ctx.fillRect(Math.round(trailX), Math.round(trailY), trailSize, trailSize);
+        }
+
+        ctx.globalAlpha = shimmer;
+        ctx.fillStyle = "#fff7cf";
+        for (let i = 0; i < 4; i += 1) {
+          const angle = projectile.age * 8 + i * Math.PI / 2;
+          const radius = projectile.width * (large ? 0.66 : 0.72);
+          ctx.fillRect(
+            Math.round(Math.cos(angle) * radius),
+            Math.round(Math.sin(angle) * radius * 0.72),
+            i % 2 ? 3 : 2,
+            i % 2 ? 3 : 2
+          );
+        }
+
+        const width = projectile.width;
+        const height = projectile.height;
+        ctx.globalAlpha = 0.94;
+        ctx.fillStyle = "#275f73";
+        ctx.fillRect(-width / 2 + 3, -height / 2, width - 6, height);
+        ctx.fillRect(-width / 2, -height / 2 + 3, width, height - 6);
+        ctx.fillStyle = large ? "#54cbd3" : "#63d8de";
+        ctx.fillRect(-width / 2 + 3, -height / 2 + 3, width - 6, height - 6);
+        ctx.fillStyle = "rgba(219, 255, 255, 0.68)";
+        ctx.fillRect(-width / 2 + 5, -height / 2 + 4, Math.max(4, width * 0.28), 3);
+        ctx.fillRect(-width / 2 + 4, -height / 2 + 6, 3, Math.max(4, height * 0.32));
+        ctx.fillStyle = "#efffff";
+        ctx.fillRect(-width * 0.16, -height * 0.22, large ? 5 : 4, large ? 5 : 4);
+        ctx.fillStyle = "#238294";
+        ctx.fillRect(width * 0.17, height * 0.12, large ? 4 : 3, large ? 4 : 3);
+        if (large) {
+          ctx.fillStyle = "#bdfbff";
+          ctx.fillRect(-width * 0.36, height * 0.2, 5, 4);
+          ctx.fillRect(width * 0.1, -height * 0.35, 4, 4);
+        }
+      } else if (projectile.kind === "water") {
+        const streak = Math.sin(projectile.age * 26) * 2;
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = "#a5f3f5";
+        ctx.fillRect(-projectile.width - 5, -2 + streak, projectile.width + 4, 4);
+        ctx.globalAlpha = 0.95;
+        ctx.fillStyle = "#317d8c";
+        ctx.fillRect(-projectile.width / 2 - 2, -projectile.height / 2 - 2, projectile.width + 4, projectile.height + 4);
+        ctx.fillStyle = "#8debed";
+        ctx.fillRect(-projectile.width / 2, -projectile.height / 2, projectile.width, projectile.height);
+        ctx.fillStyle = "#f2ffff";
+        ctx.fillRect(-projectile.width * 0.22, -projectile.height * 0.25, 4, 3);
+        ctx.fillRect(-projectile.width * 0.45, projectile.height * 0.2, 3, 2);
+      } else if (projectile.kind === "whiteink") {
+        const pulse = 0.82 + Math.sin(projectile.age * 22) * 0.12;
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+        ctx.fillRect(-projectile.width * 0.7, -projectile.height * 0.5, projectile.width * 1.2, projectile.height);
+        ctx.fillStyle = "#303449";
+        ctx.fillRect(-projectile.width / 2 - 2, -projectile.height / 2 - 2, projectile.width + 4, projectile.height + 4);
+        ctx.fillStyle = "#fffdf5";
+        ctx.fillRect(-projectile.width / 2, -projectile.height / 2, projectile.width, projectile.height);
+        ctx.fillStyle = "#d9d8df";
+        ctx.fillRect(-projectile.width * 0.3, projectile.height * 0.16, projectile.width * 0.42, 3);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-projectile.width * 0.22, -projectile.height * 0.25, 5, 4);
       } else if (projectile.kind === "penguin") {
         const waddle = Math.sin(projectile.age * 14) * 2;
         ctx.translate(0, waddle);

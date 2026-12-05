@@ -20,7 +20,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parent
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 MAX_PAYLOAD = 1_000_000
-GAME_VERSION = "1.0.2"
+GAME_VERSION = "1.0.3"
 
 
 class WebSocketClient:

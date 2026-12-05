@@ -17,7 +17,7 @@ const STORAGE = {
   settings: "class-break-clash:settings",
   tutorialSeen: "class-break-clash:tutorial-seen"
 };
-const GAME_VERSION = "1.0.2";
+const GAME_VERSION = "1.0.3";
 
 const DEFAULT_SETTINGS = {
   sound: true,

@@ -496,6 +496,7 @@ def main() -> None:
     wait(0.15)
     bubbles = evaluate(client, "window.__classBreak.game.projectiles.map(projectile => projectile.kind)")
     assert "bubble" in bubbles, bubbles
+    screenshot(client, "/tmp/class-break-xiaomei-bubble.png")
     wait(0.45)
     evaluate(client, "window.__classBreak.game.projectiles = []")
     evaluate(client, "window.dispatchEvent(new KeyboardEvent('keydown', {code:'KeyK'}))")
@@ -504,6 +505,7 @@ def main() -> None:
     wait(0.25)
     heavy_bubbles = evaluate(client, "window.__classBreak.game.projectiles.map(projectile => projectile.kind)")
     assert "bigbubble" in heavy_bubbles, heavy_bubbles
+    screenshot(client, "/tmp/class-break-xiaomei-bigbubble.png")
     wait(0.45)
     evaluate(client, """
       (() => {
