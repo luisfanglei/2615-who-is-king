@@ -1,5 +1,5 @@
-import { STAGE_CONFIG } from "./characters.js";
-import { drawBackdrop, drawBoss, drawStudent } from "./sprites.js";
+import { STAGE_CONFIG } from "./characters.js?v=1.0.4";
+import { drawBackdrop, drawBoss, drawStudent } from "./sprites.js?v=1.0.4";
 
 const VIEW_WIDTH = 640;
 const VIEW_HEIGHT = 360;
@@ -1882,6 +1882,27 @@ export class GameEngine {
     for (const projectile of this.projectiles) {
       projectile.age += dt;
       projectile.ttl -= dt;
+      if (["bubble", "bigbubble", "water"].includes(projectile.kind)) {
+        projectile.trailTimer = (projectile.trailTimer ?? 0) - dt;
+        if (projectile.trailTimer <= 0 && projectile.ttl > 0) {
+          projectile.trailTimer = projectile.kind === "bigbubble" ? 0.035 : 0.055;
+          const large = projectile.kind === "bigbubble";
+          const direction = Math.sign(projectile.vx) || 1;
+          for (let i = 0; i < (large ? 3 : 2); i += 1) {
+            this.particles.push({
+              x: projectile.x - direction * random(4, large ? 24 : 16),
+              y: projectile.y + random(-large ? 11 : 7, large ? 11 : 7),
+              vx: -direction * random(6, 28),
+              vy: random(-18, 18),
+              life: random(0.18, 0.36),
+              maxLife: 0.36,
+              size: random(2, large ? 6 : 4),
+              color: Math.random() > 0.42 ? "#c8fcff" : "#58cbd5",
+              gravity: -6
+            });
+          }
+        }
+      }
       projectile.vy += projectile.gravity * dt;
       projectile.x += projectile.vx * dt;
       projectile.y += projectile.vy * dt;
@@ -2751,9 +2772,17 @@ export class GameEngine {
         const wobble = Math.sin(projectile.age * (large ? 11 : 18)) * (large ? 2 : 1);
         const shimmer = 0.68 + Math.sin(projectile.age * 15) * 0.18;
         ctx.translate(0, wobble);
-        if (!large) ctx.scale(1.32, 1.32);
+        ctx.globalAlpha = 0.15 + Math.sin(projectile.age * 13) * 0.035;
+        ctx.fillStyle = "#a8f8fb";
+        ctx.fillRect(
+          -projectile.width * (large ? 0.72 : 0.88),
+          -projectile.height * (large ? 0.72 : 0.88),
+          projectile.width * (large ? 1.44 : 1.76),
+          projectile.height * (large ? 1.44 : 1.76)
+        );
+        if (!large) ctx.scale(1.58, 1.58);
 
-        ctx.globalAlpha = 0.2;
+        ctx.globalAlpha = 0.3;
         ctx.fillStyle = "#b8f7fb";
         for (let i = 0; i < (large ? 5 : 3); i += 1) {
           const trailX = -projectile.width * 0.72 - i * (large ? 10 : 7);
