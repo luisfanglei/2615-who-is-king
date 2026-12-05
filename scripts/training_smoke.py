@@ -63,6 +63,7 @@ def main() -> None:
         const game = window.__classBreak.game;
         const dummy = game.fighters[1];
         const originalX = dummy.x;
+        const maxHealth = dummy.maxHealth;
         dummy.health = 2;
         dummy.invulnerable = 0;
         game.hitFighter(game.fighters[0], dummy, {
@@ -70,7 +71,19 @@ def main() -> None:
           stun: 0.1, knockback: 200, launch: 100
         }, 'smoke-test');
         game.update(0.05);
+        const emptied = {
+          phase: game.phase,
+          health: dummy.health,
+          state: dummy.state,
+          x: dummy.x,
+          originalX,
+          maxHealth,
+          energy: game.fighters[0].energy,
+          timer: game.timer
+        };
+        for (let frame = 0; frame < 120; frame += 1) game.update(1 / 60);
         return {
+          emptied,
           phase: game.phase,
           health: dummy.health,
           state: dummy.state,
@@ -82,7 +95,9 @@ def main() -> None:
       })()
     """)
     assert result["phase"] == "fight", result
-    assert result["health"] == 9999 and result["state"] != "ko", result
+    assert result["emptied"]["health"] == 0 and result["emptied"]["state"] != "ko", result
+    assert result["health"] == result["emptied"]["maxHealth"], result
+    assert result["state"] == "idle", result
     assert abs(result["x"] - result["originalX"]) < 0.01, result
     assert result["energy"] == 100, result
     screenshot(client, "/tmp/class-break-training-camp.png")

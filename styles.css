@@ -1952,8 +1952,12 @@ canvas {
   display: none;
   align-items: flex-end;
   justify-content: space-between;
-  padding: 0 max(18px, 4vw) calc(16px + var(--safe-bottom));
+  padding:
+    0
+    max(16px, calc((100vw - min(100vw, 177.78dvh)) / 2 + 14px))
+    calc(16px + var(--safe-bottom));
   pointer-events: none;
+  user-select: none;
 }
 
 .player-controls {
@@ -1996,13 +2000,15 @@ canvas {
 
 .touch-stick {
   position: relative;
-  width: 108px;
-  height: 108px;
+  width: 112px;
+  height: 112px;
   border: 2px solid rgba(255, 255, 255, 0.62);
   border-radius: 50%;
   background:
-    radial-gradient(circle at center, rgba(62, 75, 112, 0.74) 0 34%, rgba(14, 20, 44, 0.58) 35% 67%, rgba(14, 20, 44, 0.3) 68%);
-  box-shadow: inset 0 0 0 7px rgba(255, 255, 255, 0.05), 0 6px 18px rgba(0, 0, 0, 0.2);
+    radial-gradient(circle at center, rgba(74, 89, 132, 0.78) 0 34%, rgba(14, 20, 44, 0.62) 35% 67%, rgba(14, 20, 44, 0.34) 68%);
+  box-shadow:
+    inset 0 0 0 7px rgba(255, 255, 255, 0.055),
+    0 7px 20px rgba(0, 0, 0, 0.26);
   touch-action: none;
 }
 
@@ -2068,40 +2074,44 @@ canvas {
   top: 50%;
   left: 50%;
   z-index: 2;
-  width: 46px;
-  height: 46px;
-  margin: -23px 0 0 -23px;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
   border: 3px solid rgba(255, 255, 255, 0.72);
   border-radius: 50%;
-  background: rgba(28, 37, 67, 0.92);
+  background:
+    radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.14), transparent 38%),
+    rgba(28, 37, 67, 0.94);
   box-shadow: inset 0 0 0 6px rgba(255, 255, 255, 0.07);
   pointer-events: none;
-  transition: transform 0.05s linear;
+  transition: transform 0.035s linear;
 }
 
 .touch-actions {
   display: grid;
-  grid-template-columns: repeat(2, 58px);
+  grid-template-columns: repeat(2, 60px);
   align-items: center;
-  gap: 8px;
+  gap: 9px;
 }
 
 .touch-controls button {
   width: 48px;
   height: 48px;
-  border: 2px solid rgba(255, 255, 255, 0.62);
+  border: 2px solid rgba(255, 255, 255, 0.72);
   border-radius: 50%;
   background: rgba(14, 20, 44, 0.66);
   color: #fff;
   font-size: 14px;
   font-weight: 900;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.26);
   touch-action: none;
   backdrop-filter: blur(4px);
 }
 
 .touch-actions button {
-  width: 58px;
-  height: 58px;
+  width: 60px;
+  height: 60px;
+  font-size: 15px;
 }
 
 .touch-actions .touch-block { background: rgba(61, 170, 220, 0.82); }

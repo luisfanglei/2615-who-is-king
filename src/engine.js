@@ -9,6 +9,13 @@ const ARENA_RIGHT = 606;
 const GRAVITY = 1050;
 const MAX_ENERGY = 100;
 const MAX_GUARD = 100;
+const JUMP_BUFFER_TIME = 0.13;
+const ATTACK_BUFFER_TIME = 0.13;
+const COYOTE_TIME = 0.085;
+const GROUND_ACCELERATION = 1050;
+const AIR_ACCELERATION = 780;
+const GROUND_DECELERATION = 1800;
+const AIR_DRAG = 95;
 const POISON_COLORS = ["#ff76ad", "#ffd55f", "#63dfb0", "#63c9ff", "#b88cff"];
 const TUTORIAL_STEPS = [
   {
@@ -72,6 +79,11 @@ const TUTORIAL_STEPS = [
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const lerp = (from, to, amount) => from + (to - from) * amount;
 const random = (min, max) => min + Math.random() * (max - min);
+const moveTowards = (value, target, delta) => {
+  if (value < target) return Math.min(value + delta, target);
+  if (value > target) return Math.max(value - delta, target);
+  return target;
+};
 
 function blankInput() {
   return {
@@ -173,6 +185,13 @@ class Fighter {
     this.wetStacks = 0;
     this.trainingRefillTimer = 0;
     this.hitFrom = null;
+    this.jumpBuffer = 0;
+    this.lightBuffer = 0;
+    this.heavyBuffer = 0;
+    this.specialBuffer = 0;
+    this.coyoteTimer = COYOTE_TIME;
+    this.landingTimer = 0;
+    this.airTime = 0;
     this.local = false;
   }
 
@@ -694,6 +713,22 @@ export class GameEngine {
 
   updateFighter(fighter, opponent, input, dt) {
     fighter.stateTimer += dt;
+    fighter.jumpBuffer = Math.max(0, fighter.jumpBuffer - dt);
+    fighter.lightBuffer = Math.max(0, fighter.lightBuffer - dt);
+    fighter.heavyBuffer = Math.max(0, fighter.heavyBuffer - dt);
+    fighter.specialBuffer = Math.max(0, fighter.specialBuffer - dt);
+    fighter.landingTimer = Math.max(0, fighter.landingTimer - dt);
+    if (fighter.grounded) {
+      fighter.coyoteTimer = COYOTE_TIME;
+      fighter.airTime = 0;
+    } else {
+      fighter.coyoteTimer = Math.max(0, fighter.coyoteTimer - dt);
+      fighter.airTime += dt;
+    }
+    if (input.jumpPressed) fighter.jumpBuffer = JUMP_BUFFER_TIME;
+    if (input.lightPressed) fighter.lightBuffer = ATTACK_BUFFER_TIME;
+    if (input.heavyPressed) fighter.heavyBuffer = ATTACK_BUFFER_TIME;
+    if (input.specialPressed) fighter.specialBuffer = ATTACK_BUFFER_TIME;
     fighter.flash = Math.max(0, fighter.flash - dt);
     fighter.invulnerable = Math.max(0, fighter.invulnerable - dt);
     fighter.stealthTimer = Math.max(0, fighter.stealthTimer - dt);
@@ -754,6 +789,9 @@ export class GameEngine {
     }
 
     if (fighter.state === "ko") {
+      if (fighter.grounded) {
+        fighter.vx = moveTowards(fighter.vx, 0, 520 * dt);
+      }
       this.applyPhysics(fighter, dt);
       return;
     }
@@ -762,6 +800,9 @@ export class GameEngine {
       if (fighter.stateTimer >= fighter.hitstun) {
         fighter.setIdle();
       }
+      if (fighter.grounded) {
+        fighter.vx = moveTowards(fighter.vx, 0, 760 * dt);
+      }
       this.applyPhysics(fighter, dt);
       return;
     }
@@ -769,6 +810,9 @@ export class GameEngine {
     if (fighter.state === "hurt") {
       if (fighter.stateTimer >= fighter.hitstun) {
         fighter.setIdle();
+      }
+      if (fighter.grounded) {
+        fighter.vx = moveTowards(fighter.vx, 0, 820 * dt);
       }
       this.applyPhysics(fighter, dt);
       return;
@@ -814,6 +858,7 @@ export class GameEngine {
 
     if (fighter.isAttacking()) {
       this.updateAttack(fighter, opponent, dt);
+      this.tryChainAttack(fighter);
       if (
         fighter.state === "special" &&
         fighter.character.moveDuringSpecial &&
@@ -853,30 +898,33 @@ export class GameEngine {
     }
 
     if (!input.block && fighter.canAct()) {
-      if (input.jumpPressed && fighter.grounded) {
+      if (fighter.jumpBuffer > 0 && (fighter.grounded || fighter.coyoteTimer > 0)) {
+        fighter.jumpBuffer = 0;
+        fighter.coyoteTimer = 0;
         fighter.vy = -(fighter.character.jump || 400);
         fighter.grounded = false;
         fighter.airAttackUsed = false;
+        fighter.landingTimer = 0;
         fighter.state = "jump";
         fighter.stateTimer = 0;
         this.spawnDust(fighter.x, fighter.y, 4);
         this.callbacks.onSound?.("jump");
       }
-      if (input.lightPressed) {
+      if (fighter.lightBuffer > 0) {
         if (!fighter.grounded && fighter.airAttackUsed) {
           // Only one aerial attack per jump.
         } else {
           this.startAttack(fighter, "light");
           if (!fighter.grounded) fighter.airAttackUsed = true;
         }
-      } else if (input.heavyPressed) {
+      } else if (fighter.heavyBuffer > 0) {
         if (!fighter.grounded && fighter.airAttackUsed) {
           // Only one aerial attack per jump.
         } else {
           this.startAttack(fighter, "heavy");
           if (!fighter.grounded) fighter.airAttackUsed = true;
         }
-      } else if (input.specialPressed && fighter.energy >= MAX_ENERGY) {
+      } else if (fighter.specialBuffer > 0 && fighter.energy >= MAX_ENERGY) {
         this.startAttack(fighter, "special");
       }
     }
@@ -887,14 +935,23 @@ export class GameEngine {
       if (input.right) direction += 1;
       if (direction !== 0) {
         const moveSpeed = (fighter.character.speed || 140) * (fighter.stealthTimer > 0 ? 1.22 : 1);
-        fighter.vx = direction * moveSpeed * (fighter.grounded ? 1 : 0.72);
+        const targetVelocity = direction * moveSpeed * (fighter.grounded ? 1 : 0.72);
+        const turning = fighter.vx !== 0 && Math.sign(fighter.vx) !== Math.sign(targetVelocity);
+        const acceleration = (fighter.grounded ? GROUND_ACCELERATION : AIR_ACCELERATION) *
+          (turning ? 1.55 : 1);
+        fighter.vx = moveTowards(fighter.vx, targetVelocity, acceleration * dt);
         if (fighter.grounded) {
+          if (fighter.state !== "walk") fighter.stateTimer = 0;
           fighter.state = "walk";
-          fighter.stateTimer = 0;
         }
       } else if (fighter.grounded) {
-        fighter.vx *= Math.exp(-12 * dt);
-        if (fighter.state === "walk") fighter.state = "idle";
+        fighter.vx = moveTowards(fighter.vx, 0, GROUND_DECELERATION * dt);
+        if (fighter.state === "walk") {
+          fighter.state = "idle";
+          fighter.stateTimer = 0;
+        }
+      } else {
+        fighter.vx = moveTowards(fighter.vx, 0, AIR_DRAG * dt);
       }
     }
 
@@ -914,6 +971,10 @@ export class GameEngine {
     fighter.stateTimer = 0;
     fighter.specialStep = 0;
     fighter.guardDrain = 0;
+    fighter.jumpBuffer = 0;
+    fighter.lightBuffer = 0;
+    fighter.heavyBuffer = 0;
+    fighter.specialBuffer = 0;
     const isBossSpecial = kind === "special" && fighter.isBoss;
     if (kind === "special") {
       fighter.energy = 0;
@@ -932,7 +993,8 @@ export class GameEngine {
         guardDamage: 12,
         stun: 0.18,
         knockback: 85,
-        launch: 0
+        launch: 0,
+        cancelAt: 0.18
       },
       heavy: {
         duration: fighter.isBoss ? 0.64 : 0.55,
@@ -943,7 +1005,8 @@ export class GameEngine {
         guardDamage: 30,
         stun: 0.31,
         knockback: 215,
-        launch: fighter.grounded ? 50 : 120
+        launch: fighter.grounded ? 50 : 120,
+        cancelAt: 0.36
       },
       special: {
         duration: 0.9,
@@ -954,7 +1017,8 @@ export class GameEngine {
         guardDamage: 40,
         stun: 0.62,
         knockback: 270,
-        launch: 170
+        launch: 170,
+        cancelAt: 0.7
       }
     };
     const definition = { ...definitions[kind] };
@@ -1001,6 +1065,33 @@ export class GameEngine {
     } else {
       this.callbacks.onSound?.(kind);
     }
+  }
+
+  tryChainAttack(fighter) {
+    const attack = fighter.attack;
+    if (
+      !attack ||
+      !attack.hit ||
+      !fighter.isAttacking() ||
+      fighter.stateTimer < (attack.cancelAt || attack.activeEnd)
+    ) {
+      return false;
+    }
+
+    if (fighter.specialBuffer > 0 && fighter.energy >= MAX_ENERGY) {
+      this.startAttack(fighter, "special");
+      return true;
+    }
+    if (attack.kind !== "light") return false;
+    if (fighter.heavyBuffer > 0) {
+      this.startAttack(fighter, "heavy");
+      return true;
+    }
+    if (fighter.lightBuffer > 0) {
+      this.startAttack(fighter, "light");
+      return true;
+    }
+    return false;
   }
 
   updateAttack(fighter, opponent, dt) {
@@ -1665,13 +1756,21 @@ export class GameEngine {
       defender.vy = -210;
       defender.grounded = false;
     }
-    this.spawnHitSparks(defender.x, defender.y - 45, "#ffe066", 8);
+    this.spawnHitSparks(
+      defender.x,
+      defender.y - 45,
+      attack.kind === "special" ? "#ffd36d" : "#ffe066",
+      attack.kind === "special" ? 14 : 8
+    );
     this.addFloater(String(Math.round(damage)), defender.x, defender.y - 79, "#fff4c4", 12);
     if (attacker.comboCount >= 2) {
       this.addFloater(`${attacker.comboCount} HIT`, defender.x, defender.y - 100, "#ff8b5f", 11);
     }
-    this.shake = Math.max(this.shake, attack.kind === "heavy" ? 7 : 4);
-    this.hitStop = attack.kind === "heavy" ? 0.075 : 0.045;
+    this.shake = Math.max(
+      this.shake,
+      attack.kind === "special" ? 9 : attack.kind === "heavy" ? 7 : 3.5
+    );
+    this.hitStop = attack.kind === "special" ? 0.095 : attack.kind === "heavy" ? 0.075 : 0.04;
     this.callbacks.onSound?.(attack.kind === "heavy" ? "heavyHit" : "hit");
     if (defender.health <= 0) this.knockOut(defender, attacker);
   }
@@ -1941,22 +2040,22 @@ export class GameEngine {
     }
 
     if (fighter.y >= GROUND_Y) {
+      const impactVelocity = fighter.vy;
       fighter.y = GROUND_Y;
       fighter.vy = 0;
       if (!fighter.grounded) {
         fighter.grounded = true;
         fighter.airAttackUsed = false;
+        fighter.landingTimer = clamp(impactVelocity / 1300, 0.05, 0.14);
         this.spawnDust(fighter.x, fighter.y, 5);
       }
       if (fighter.state === "jump") fighter.setIdle();
     } else {
       fighter.grounded = false;
-      if (fighter.state === "walk") fighter.state = "jump";
-    }
-
-    if (fighter.grounded && !fighter.isAttacking() && fighter.state !== "guard") {
-      fighter.vx *= Math.exp(-7.5 * dt);
-      if (Math.abs(fighter.vx) < 4) fighter.vx = 0;
+      if (fighter.state === "walk") {
+        fighter.state = "jump";
+        fighter.stateTimer = 0;
+      }
     }
   }
 
@@ -2272,7 +2371,8 @@ export class GameEngine {
         poisonSource: fighter.poisonSource,
         damageReductionTimer: fighter.damageReductionTimer,
         damageReduction: fighter.damageReduction,
-        trainingRefillTimer: fighter.trainingRefillTimer
+        trainingRefillTimer: fighter.trainingRefillTimer,
+        landingTimer: fighter.landingTimer
       })),
       projectiles: this.projectiles.map((projectile) => ({ ...projectile })),
       explosions: this.explosions.map((explosion) => ({ ...explosion }))
@@ -2317,8 +2417,8 @@ export class GameEngine {
 
   draw() {
     const ctx = this.ctx;
-    ctx.save();
     ctx.clearRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+    ctx.save();
     if (this.shake > 0) {
       ctx.translate(random(-this.shake, this.shake), random(-this.shake, this.shake));
     }
@@ -2329,18 +2429,44 @@ export class GameEngine {
     this.drawRoseField(ctx);
     this.drawFighters(ctx);
     this.drawParticles(ctx);
+    ctx.restore();
+
     this.drawHUD(ctx);
     if (this.tutorial && this.phase !== "matchEnd") {
       this.drawTutorial(ctx);
     }
     this.drawAnnouncements(ctx);
-    ctx.restore();
   }
 
   drawStageMarkers(ctx) {
     ctx.save();
+    if (this.stage.name.includes("教室")) {
+      ctx.globalCompositeOperation = "screen";
+      for (let i = 0; i < 15; i += 1) {
+        const drift = (this.now * (4 + (i % 4)) + i * 47) % 430;
+        const x = 178 + drift;
+        const y = 88 + ((i * 37 + Math.sin(this.now + i) * 10) % 142);
+        ctx.globalAlpha = 0.035 + (i % 3) * 0.018;
+        ctx.fillStyle = i % 2 ? "#ffe6a8" : "#bfe9f7";
+        ctx.fillRect(Math.round(x), Math.round(y), i % 3 === 0 ? 3 : 2, 2);
+      }
+      const light = ctx.createLinearGradient(336, 74, 238, 292);
+      light.addColorStop(0, "rgba(154, 211, 231, 0.12)");
+      light.addColorStop(1, "rgba(255, 231, 174, 0)");
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = light;
+      ctx.beginPath();
+      ctx.moveTo(342, 78);
+      ctx.lineTo(410, 78);
+      ctx.lineTo(348, 292);
+      ctx.lineTo(226, 292);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.fillStyle = "rgba(12, 16, 34, 0.18)";
     ctx.fillRect(0, GROUND_Y, VIEW_WIDTH, 2);
+    ctx.fillStyle = "rgba(255, 244, 210, 0.16)";
+    ctx.fillRect(82, GROUND_Y + 5, VIEW_WIDTH - 164, 1);
     ctx.fillStyle = "rgba(255, 245, 214, 0.35)";
     ctx.font = "700 7px ui-monospace, monospace";
     ctx.textAlign = "center";
@@ -2358,8 +2484,12 @@ export class GameEngine {
       : null;
     const options = {
       state: fighter.state,
+      stateTimer: fighter.stateTimer,
       facing: fighter.facing,
       time: this.now + fighter.slot * 0.6,
+      vx: fighter.vx,
+      vy: fighter.vy,
+      landingTimer: fighter.landingTimer,
       flash: fighter.flash > 0,
       alpha: stealthAlpha ?? (fighter.invulnerable > 0 && Math.floor(this.now * 24) % 2 ? 0.55 : 1)
     };
@@ -2676,6 +2806,30 @@ export class GameEngine {
   drawHUD(ctx) {
     const p1 = this.fighters[0];
     const p2 = this.fighters[1];
+    const hudShade = ctx.createLinearGradient(0, 0, 0, 108);
+    hudShade.addColorStop(0, "rgba(10, 14, 31, 0.58)");
+    hudShade.addColorStop(0.58, "rgba(10, 14, 31, 0.24)");
+    hudShade.addColorStop(1, "rgba(10, 14, 31, 0)");
+    ctx.fillStyle = hudShade;
+    ctx.fillRect(0, 0, VIEW_WIDTH, 108);
+
+    if (p1.healthRatio < 0.28 && this.phase !== "matchEnd") {
+      const danger = 0.08 + (1 - p1.healthRatio / 0.28) * 0.09 +
+        Math.sin(this.now * 7) * 0.025;
+      const vignette = ctx.createRadialGradient(
+        VIEW_WIDTH / 2,
+        VIEW_HEIGHT / 2,
+        VIEW_HEIGHT * 0.2,
+        VIEW_WIDTH / 2,
+        VIEW_HEIGHT / 2,
+        VIEW_WIDTH * 0.62
+      );
+      vignette.addColorStop(0, "rgba(120, 10, 24, 0)");
+      vignette.addColorStop(1, `rgba(150, 18, 30, ${clamp(danger, 0.04, 0.2)})`);
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+    }
+
     this.drawFighterHUD(ctx, p1, 16, 18, false);
     this.drawFighterHUD(ctx, p2, 393, 18, true);
 

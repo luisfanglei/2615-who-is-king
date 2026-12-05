@@ -564,31 +564,31 @@ export const STAGE_CONFIG = {
     accent: "#3b2834"
   },
   arena: {
-    name: "放学后操场",
-    subtitle: "CLASS BREAK · ARENA",
-    sky: "#343b6d",
-    skyBottom: "#e47e67",
-    floor: "#5f5960",
-    wall: "#6b6f91",
-    accent: "#252b4c"
+    name: "2615 班教室",
+    subtitle: "2615 · AFTER CLASS ARENA",
+    sky: "#6fa9c7",
+    skyBottom: "#d3b474",
+    floor: "#947557",
+    wall: "#d8ccb1",
+    accent: "#335d86"
   },
   tutorial: {
-    name: "放学后训练场",
-    subtitle: "ROOKIE LESSON · 01",
-    sky: "#4c7294",
-    skyBottom: "#efa373",
-    floor: "#78665d",
-    wall: "#9d8c83",
-    accent: "#2c3657"
+    name: "2615 班教室 · 训练角",
+    subtitle: "2615 · ROOKIE LESSON 01",
+    sky: "#6fa9c7",
+    skyBottom: "#d3b474",
+    floor: "#947557",
+    wall: "#d8ccb1",
+    accent: "#335d86"
   },
   training: {
-    name: "课间训练营",
-    subtitle: "TRAINING CAMP · FREE PRACTICE",
-    sky: "#546f8f",
-    skyBottom: "#d9a276",
-    floor: "#71645c",
-    wall: "#a08e81",
-    accent: "#2f3b58"
+    name: "2615 班教室 · 训练营",
+    subtitle: "2615 · TRAINING CAMP",
+    sky: "#6fa9c7",
+    skyBottom: "#d3b474",
+    floor: "#947557",
+    wall: "#d8ccb1",
+    accent: "#335d86"
   }
 };
 

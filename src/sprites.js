@@ -5,6 +5,18 @@ function block(ctx, x, y, width, height, color) {
   ctx.fillRect(Math.round(x), Math.round(y), Math.round(width), Math.round(height));
 }
 
+const pixelClamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+function actionPose(time, start, holdEnd, duration) {
+  if (time <= start) return 0;
+  if (time < start + 0.055) {
+    const progress = (time - start) / 0.055;
+    return 1 - (1 - progress) * (1 - progress);
+  }
+  if (time <= holdEnd) return 1;
+  return pixelClamp(1 - (time - holdEnd) / Math.max(0.01, duration - holdEnd), 0, 1);
+}
+
 function outlineRect(ctx, x, y, width, height, fill, outline = "#171b33", thickness = 2) {
   block(ctx, x, y, width, height, outline);
   block(ctx, x + thickness, y + thickness, width - thickness * 2, height - thickness * 2, fill);
@@ -45,9 +57,13 @@ function drawShoe(ctx, x, y, color, facing) {
 
 function drawLegs(ctx, char, state, walkFrame, facing) {
   const moving = state === "walk";
-  const legOffset = moving ? Math.sin(walkFrame * Math.PI * 2) * 3 : 0;
+  const stride = moving ? Math.sin(walkFrame) : 0;
+  const liftLeft = moving ? Math.max(0, Math.cos(walkFrame)) * 2 : 0;
+  const liftRight = moving ? Math.max(0, -Math.cos(walkFrame)) * 2 : 0;
+  const legOffset = stride * 4;
   const jumping = state === "jump";
   const crouch = state === "guard";
+  const lunge = state === "heavy" ? 2 : state === "dash" ? 4 : 0;
   const pant = char.id === "xuzhi" ? "#454660" : "#29304d";
   const shoe = char.id === "zhouye"
     ? "#ffe173"
@@ -72,20 +88,35 @@ function drawLegs(ctx, char, state, walkFrame, facing) {
                     : "#f2eee7";
   const baseY = jumping ? -5 : crouch ? 3 : 0;
 
-  block(ctx, -7 - legOffset * 0.35, -15 + baseY, 6, 15 - baseY, pant);
-  block(ctx, 2 + legOffset * 0.35, -15 + baseY, 6, 15 - baseY, pant);
+  block(ctx, -7 - legOffset * 0.48, -15 + baseY - liftLeft, 6, 15 - baseY + liftLeft, pant);
+  block(ctx, 2 + legOffset * 0.48 + lunge, -15 + baseY - liftRight, 6, 15 - baseY + liftRight, pant);
   block(ctx, -7, -16, 6, 4, pant);
-  block(ctx, 2, -16, 6, 4, pant);
-  drawShoe(ctx, -8 - legOffset * 0.35, -1 + baseY, shoe, facing);
-  drawShoe(ctx, 2 + legOffset * 0.35, -1 + baseY, shoe, facing);
+  block(ctx, 2 + lunge, -16, 6, 4, pant);
+  drawShoe(ctx, -8 - legOffset * 0.48, -1 + baseY - liftLeft, shoe, facing);
+  drawShoe(ctx, 2 + legOffset * 0.48 + lunge, -1 + baseY - liftRight, shoe, facing);
 }
 
-function drawTorso(ctx, char, state, facing) {
-  const lean = state === "heavy" ? 5 : state === "dash" ? 8 : state === "hurt" ? -4 : 0;
+function drawTorso(ctx, char, state, facing, stateTimer = 0, vy = 0) {
+  const lightStrike = actionPose(stateTimer, 0.045, 0.17, 0.29);
+  const heavyStrike = actionPose(stateTimer, 0.12, 0.33, 0.55);
+  const heavyWindup = state === "heavy" && stateTimer < 0.13
+    ? pixelClamp(stateTimer / 0.13, 0, 1)
+    : 0;
+  const lean = state === "light"
+    ? 1 + lightStrike * 3
+    : state === "heavy"
+      ? -2 * heavyWindup + heavyStrike * 8
+      : state === "dash"
+        ? 8
+        : state === "hurt"
+          ? -4
+          : state === "jump"
+            ? pixelClamp(vy / 900, -2, 2)
+            : 0;
   const crouch = state === "guard";
-  const torsoY = crouch ? -44 : -47;
+  const torsoY = (crouch ? -44 : -47) + (state === "jump" ? -1 : 0);
   ctx.save();
-  ctx.translate(lean * facing, 0);
+  ctx.translate(lean, 0);
   outlineRect(ctx, -10, torsoY, 20, 25, char.jacket, "#171b33", 2);
   block(ctx, -8, torsoY + 3, 2, 18, "#f1ebdd");
   block(ctx, -3, torsoY + 2, 6, 7, char.skin);
@@ -297,20 +328,24 @@ function drawHead(ctx, char, state, facing, time) {
   }
 }
 
-function drawArms(ctx, char, state, facing, time) {
+function drawArms(ctx, char, state, facing, time, stateTimer = 0) {
   const sleeve = char.jacket;
   const fist = char.skin;
   const normalY = -43;
+  const lightStrike = actionPose(stateTimer, 0.045, 0.17, 0.29);
+  const heavyStrike = actionPose(stateTimer, 0.12, 0.33, 0.55);
   ctx.save();
   if (state === "light") {
-    block(ctx, 8 * facing, normalY, 14 * facing, 5, sleeve);
-    block(ctx, 20 * facing, normalY - 1, 7 * facing, 7, fist);
-    block(ctx, 26 * facing, normalY, 4 * facing, 4, char.accent);
+    const extension = Math.round(lightStrike * 12);
+    block(ctx, 8 * facing, normalY, (14 + extension) * facing, 5, sleeve);
+    block(ctx, (20 + extension) * facing, normalY - 1, 7 * facing, 7, fist);
+    block(ctx, (26 + extension) * facing, normalY, 4 * facing, 4, char.accent);
     block(ctx, -12 * facing, normalY + 9, 5 * facing, 10, sleeve);
   } else if (state === "heavy") {
-    ctx.translate(4 * facing, -3);
-    block(ctx, 7 * facing, normalY - 2, 24 * facing, 8, sleeve);
-    block(ctx, 27 * facing, normalY - 4, 9 * facing, 11, fist);
+    const extension = Math.round(heavyStrike * 15);
+    ctx.translate((2 + heavyStrike * 4) * facing, -3 + heavyStrike * 2);
+    block(ctx, 7 * facing, normalY - 2, (24 + extension) * facing, 8, sleeve);
+    block(ctx, (27 + extension) * facing, normalY - 4, 9 * facing, 11, fist);
     block(ctx, -13 * facing, normalY + 7, 7 * facing, 13, sleeve);
   } else if (state === "guard") {
     block(ctx, 2, -50, 19, 6, sleeve);
@@ -349,6 +384,34 @@ function drawArms(ctx, char, state, facing, time) {
   ctx.restore();
 }
 
+function drawAttackTrail(ctx, char, state, stateTimer) {
+  if (!["light", "heavy", "special"].includes(state)) return;
+  const color = char.accent || "#ffe18a";
+  ctx.save();
+  if (state === "light") {
+    const progress = pixelClamp((stateTimer - 0.045) / 0.13, 0, 1);
+    if (progress > 0) {
+      ctx.globalAlpha = Math.sin(progress * Math.PI) * 0.68;
+      block(ctx, 16 + progress * 8, -50, 22, 3, color);
+      block(ctx, 24 + progress * 8, -54, 14, 2, "#fff8d8");
+    }
+  } else if (state === "heavy") {
+    const progress = pixelClamp((stateTimer - 0.1) / 0.24, 0, 1);
+    if (progress > 0) {
+      ctx.globalAlpha = Math.sin(progress * Math.PI) * 0.74;
+      block(ctx, 16 + progress * 11, -52, 34, 5, color);
+      block(ctx, 25 + progress * 11, -57, 23, 3, "#fff1c1");
+      block(ctx, 21 + progress * 11, -44, 18, 2, color);
+    }
+  } else {
+    ctx.globalAlpha = pixelClamp(0.38 + Math.sin(stateTimer * 24) * 0.12, 0.18, 0.58);
+    block(ctx, -18, -68, 3, 35, color);
+    block(ctx, 16, -61, 3, 28, color);
+    block(ctx, -11, -77, 22, 2, "#fff4c7");
+  }
+  ctx.restore();
+}
+
 function drawXiaomeiBottle(ctx, time) {
   block(ctx, 20, -60, 5, 10, "#edd879");
   block(ctx, 19, -54, 7, 4, "#c8a83d");
@@ -375,11 +438,20 @@ export function drawStudent(ctx, x, y, char, options = {}) {
     state = "idle",
     scale = 1,
     time = 0,
+    stateTimer = 0,
+    vx = 0,
+    vy = 0,
+    landingTimer = 0,
     flash = false,
     alpha = 1
   } = options;
-  const walkFrame = Math.floor(time * 8) % 2;
+  const speedFactor = pixelClamp(Math.abs(vx) / 135, 0.42, 1.25);
+  const walkFrame = time * 9.2 * speedFactor;
   const breathe = state === "idle" ? Math.sin(time * 3.4) : 0;
+  const walkBob = state === "walk" ? -Math.abs(Math.sin(walkFrame * 2)) * 1.5 : 0;
+  const landing = pixelClamp(landingTimer / 0.14, 0, 1);
+  const jumpTilt = state === "jump" ? pixelClamp(vy / 1450, -0.075, 0.095) : 0;
+  const hurtTilt = state === "hurt" ? -0.075 : 0;
 
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
@@ -387,6 +459,10 @@ export function drawStudent(ctx, x, y, char, options = {}) {
   ctx.scale((facing < 0 ? -scale : scale) * widthScale, scale);
   ctx.globalAlpha = alpha;
   drawGroundShadow(ctx, 0, 1, 34 * scale, 0.32);
+  ctx.save();
+  ctx.translate(0, walkBob + breathe * 0.35);
+  ctx.scale(1 + landing * 0.08, 1 - landing * 0.1);
+  ctx.rotate(jumpTilt + hurtTilt);
   if (state === "ko") {
     ctx.rotate(-Math.PI / 2);
     ctx.translate(-2, -10);
@@ -437,9 +513,10 @@ export function drawStudent(ctx, x, y, char, options = {}) {
       block(ctx, 6, -54, 10, 8, "#50d2d1");
     }
   }
+  drawAttackTrail(ctx, char, state, stateTimer);
   drawLegs(ctx, char, state, walkFrame, facing);
-  drawTorso(ctx, char, state, facing);
-  drawArms(ctx, char, state, facing, time);
+  drawTorso(ctx, char, state, facing, stateTimer, vy);
+  drawArms(ctx, char, state, facing, time, stateTimer);
   if (char.id === "xiaomei" && state === "special") {
     drawXiaomeiBottle(ctx, time);
   }
@@ -449,6 +526,7 @@ export function drawStudent(ctx, x, y, char, options = {}) {
     ctx.globalAlpha = 0.65;
     block(ctx, -20, -74, 40, 75, "#fff");
   }
+  ctx.restore();
   ctx.restore();
 
   if (state === "stunned") {
@@ -763,12 +841,19 @@ export function drawBackdrop(ctx, width, height, stage, time = 0) {
   if (stage.name.includes("教室")) {
     pixel(0, 0, width, 242, stage.wall);
     pixel(0, 0, width, 41, "#3d3851");
+    pixel(0, 38, width, 4, "#292b40");
     for (let x = 25; x < width; x += 95) {
       pixel(x, 9, 65, 20, "#f0dba0");
       pixel(x + 7, 15, 51, 3, "#51485b");
       pixel(x + 15, 21, 36, 2, "#51485b");
     }
+    pixel(574, 53, 31, 31, "#3c3848");
+    pixel(578, 57, 23, 23, "#e9dba9");
+    pixel(588, 60, 2, 9, "#68545a");
+    pixel(590, 68, 8, 2, "#68545a");
+    pixel(588, 68, 2, 2, "#b35662");
     pixel(42, 68, 248, 104, "#506244");
+    pixel(47, 73, 238, 94, "#314d37");
     pixel(50, 76, 232, 88, "#42643e");
     pixel(57, 82, 44, 8, "#d5e4b8");
     pixel(57, 100, 90, 5, "#b6ce92");
@@ -780,16 +865,50 @@ export function drawBackdrop(ctx, width, height, stage, time = 0) {
     pixel(336, 74, 78, 79, "#506387");
     pixel(344, 82, 62, 63, "#9dc4d8");
     pixel(373, 82, 3, 63, "#627c93");
+    pixel(347, 86, 14, 3, "#d7edf0");
+    pixel(348, 89, 7, 24, "rgba(235, 250, 251, 0.3)");
+    pixel(417, 72, 7, 85, "#3a4058");
+    pixel(428, 72, 7, 85, "#3a4058");
+    pixel(452, 72, 7, 85, "#3a4058");
+    pixel(447, 84, 63, 3, "#b9d8e2");
+    pixel(451, 130, 59, 3, "#b9d8e2");
+    pixel(430, 188, 18, 23, "#5d596b");
+    pixel(433, 191, 12, 14, "#e8dcb6");
+    pixel(437, 194, 4, 7, "#d56f69");
+    for (let row = 0; row < 2; row += 1) {
+      for (let i = 0; i < 6; i += 1) {
+        const deskX = 20 + i * 105 + row * 16;
+        const deskY = 166 + row * 20;
+        pixel(deskX, deskY, 61, 6, row === 0 ? "#876b50" : "#987353");
+        pixel(deskX + 5, deskY + 6, 4, 28, "#5e4b44");
+        pixel(deskX + 51, deskY + 6, 4, 28, "#5e4b44");
+        pixel(deskX + 2, deskY + 30, 57, 2, "#725744");
+      }
+    }
     pixel(0, 221, width, 75, "#5a4f5e");
+    pixel(0, 218, width, 3, "#474151");
     for (let i = 0; i < 7; i += 1) {
       const x = 8 + i * 99;
       pixel(x, 222, 74, 8, "#9e754d");
+      pixel(x + 4, 225, 66, 2, "#bd9162");
       pixel(x + 6, 230, 5, 40, "#68524a");
       pixel(x + 60, 230, 5, 40, "#68524a");
       pixel(x + 2, 268, 70, 3, "#7d5d49");
     }
     ctx.save();
-    ctx.globalAlpha = 0.11;
+    ctx.globalAlpha = 0.16;
+    const windowLight = ctx.createLinearGradient(336, 74, 248, 292);
+    windowLight.addColorStop(0, "#d9f4f6");
+    windowLight.addColorStop(1, "rgba(255, 228, 164, 0)");
+    ctx.fillStyle = windowLight;
+    ctx.beginPath();
+    ctx.moveTo(342, 79);
+    ctx.lineTo(408, 79);
+    ctx.lineTo(339, 292);
+    ctx.lineTo(247, 292);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 0.09;
     pixel(306, 36, 110, 206, "#c9bdf0");
     ctx.restore();
     return;
