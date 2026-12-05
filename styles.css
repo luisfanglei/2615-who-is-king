@@ -2058,27 +2058,34 @@ canvas {
   }
 
   .touch-controls.local-pvp {
-    padding: 0;
+    display: grid !important;
+    grid-template-columns: 126px minmax(0, 1fr) 126px;
+    align-items: stretch;
+    gap: 0;
+    padding: 4px 7px;
+    box-sizing: border-box;
   }
 
   .touch-controls.local-pvp .player-controls {
-    position: absolute;
-    top: 4px;
-    bottom: 4px;
+    position: relative !important;
+    inset: auto !important;
     display: flex;
-    width: 126px;
-    height: auto;
+    width: auto !important;
+    height: 100%;
+    min-width: 0;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
   }
 
   .touch-controls.local-pvp .player-controls-p1 {
-    left: 7px;
+    left: auto;
+    grid-column: 1;
   }
 
   .touch-controls.local-pvp .player-controls-p2 {
-    right: 7px;
+    right: auto;
+    grid-column: 3;
   }
 
   .touch-controls.local-pvp .touch-dpad,
