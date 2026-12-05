@@ -3297,9 +3297,13 @@ export class GameEngine {
     const width = 230;
     const name = fighter.character.name || "???";
     const title = fighter.isBoss ? fighter.character.title || "" : fighter.character.archetype || "";
+    const showFreezeGauge =
+      fighter.character.id === "xiaowang" ||
+      fighter.freezeGauge > 0 ||
+      fighter.freezeTimer > 0;
     ctx.save();
     ctx.fillStyle = "#0f1428";
-    ctx.fillRect(x - 3, y - 3, width + 6, 51);
+    ctx.fillRect(x - 3, y - 3, width + 6, showFreezeGauge ? 51 : 45);
     ctx.fillStyle = "#e7dbbd";
     ctx.fillRect(x, y, width, 3);
     ctx.fillStyle = "#363b55";
@@ -3342,25 +3346,27 @@ export class GameEngine {
       ctx.fillRect(x + 3, y + 34, (width - 6) * energyRatio, 4);
     }
 
-    ctx.fillStyle = "#152a3d";
-    ctx.fillRect(x + 3, y + 40, width - 6, 5);
-    const freezeRatio = clamp(fighter.freezeGauge / 100, 0, 1);
-    ctx.fillStyle = fighter.freezeTimer > 0
-      ? (Math.floor(this.now * 10) % 2 ? "#ffffff" : "#78dff5")
-      : freezeRatio >= 0.7 ? "#b9f5ff" : "#78cfe8";
-    if (mirrored) {
-      ctx.fillRect(x + 3 + (width - 6) * (1 - freezeRatio), y + 40, (width - 6) * freezeRatio, 5);
-    } else {
-      ctx.fillRect(x + 3, y + 40, (width - 6) * freezeRatio, 5);
+    if (showFreezeGauge) {
+      ctx.fillStyle = "#152a3d";
+      ctx.fillRect(x + 3, y + 40, width - 6, 5);
+      const freezeRatio = clamp(fighter.freezeGauge / 100, 0, 1);
+      ctx.fillStyle = fighter.freezeTimer > 0
+        ? (Math.floor(this.now * 10) % 2 ? "#ffffff" : "#78dff5")
+        : freezeRatio >= 0.7 ? "#b9f5ff" : "#78cfe8";
+      if (mirrored) {
+        ctx.fillRect(x + 3 + (width - 6) * (1 - freezeRatio), y + 40, (width - 6) * freezeRatio, 5);
+      } else {
+        ctx.fillRect(x + 3, y + 40, (width - 6) * freezeRatio, 5);
+      }
+      ctx.fillStyle = "rgba(255,255,255,0.46)";
+      for (let tick = 1; tick < 4; tick += 1) {
+        ctx.fillRect(x + 3 + (width - 6) * tick / 4, y + 40, 1, 5);
+      }
+      ctx.font = "900 6px ui-monospace, monospace";
+      ctx.textAlign = mirrored ? "right" : "left";
+      ctx.fillStyle = "#efffff";
+      ctx.fillText("冰", mirrored ? x + width - 5 : x + 6, y + 45);
     }
-    ctx.fillStyle = "rgba(255,255,255,0.46)";
-    for (let tick = 1; tick < 4; tick += 1) {
-      ctx.fillRect(x + 3 + (width - 6) * tick / 4, y + 40, 1, 5);
-    }
-    ctx.font = "900 6px ui-monospace, monospace";
-    ctx.textAlign = mirrored ? "right" : "left";
-    ctx.fillStyle = "#efffff";
-    ctx.fillText("冰", mirrored ? x + width - 5 : x + 6, y + 45);
 
     ctx.font = "900 9px ui-monospace, Menlo, monospace";
     ctx.textAlign = mirrored ? "right" : "left";
