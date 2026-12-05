@@ -83,8 +83,10 @@ function drawLegs(ctx, char, state, walkFrame, facing) {
                   ? "#ffe368"
               : char.id === "xiaolei"
                   ? "#25222d"
-                  : char.id === "xiaoxi"
+                : char.id === "xiaoxi"
                     ? "#f8f5ea"
+                    : char.id === "xiaowang"
+                      ? "#dffcff"
                     : "#f2eee7";
   const baseY = jumping ? -5 : crouch ? 3 : 0;
 
@@ -208,11 +210,19 @@ function drawTorso(ctx, char, state, facing, stateTimer = 0, vy = 0) {
     block(ctx, 7, torsoY + 14, 3, 2, "#29283c");
     block(ctx, 8, torsoY + 17, 3, 2, "#ef75ad");
   }
+  if (char.id === "xiaowang") {
+    block(ctx, -5, torsoY + 3, 10, 3, "#f8feff");
+    block(ctx, -2, torsoY + 5, 4, 9, "#244865");
+    block(ctx, -9, torsoY + 20, 18, 3, "#d8f6ff");
+    block(ctx, 7, torsoY + 11, 6, 10, "#b9edf8");
+    block(ctx, 8, torsoY + 13, 4, 6, "#eefeff");
+    block(ctx, 9, torsoY + 14, 2, 3, "#65cbe7");
+  }
   ctx.restore();
 }
 
 function drawHead(ctx, char, state, facing, time) {
-  const hurt = state === "hurt" || state === "stunned";
+  const hurt = state === "hurt" || state === "stunned" || state === "frozen";
   const headY = -67 + (state === "guard" ? 4 : 0) + (hurt ? 2 : 0);
   const bob = state === "idle" ? Math.round(Math.sin(time * 4) * 1) : 0;
   const hairColor = char.hair;
@@ -326,6 +336,16 @@ function drawHead(ctx, char, state, facing, time) {
     block(ctx, -4, headY + 4, 9, 1, "#f8f7f2");
     block(ctx, 6, headY + 3, 5, 2, "#50d2d1");
   }
+  if (char.id === "xiaowang") {
+    block(ctx, -11, headY + 3, 4, 19, hairColor);
+    block(ctx, 8, headY + 3, 4, 19, hairColor);
+    block(ctx, -7, headY + 1, 14, 3, hairColor);
+    block(ctx, -4, headY + 4, 8, 1, hairColor);
+    block(ctx, 7, headY + 1, 5, 3, "#dffcff");
+    block(ctx, 9, headY - 2, 2, 7, "#8ee8fa");
+    block(ctx, 7, headY, 6, 2, "#8ee8fa");
+    block(ctx, -10, headY + 17, 4, 5, hairColor);
+  }
 }
 
 function drawArms(ctx, char, state, facing, time, stateTimer = 0) {
@@ -363,6 +383,12 @@ function drawArms(ctx, char, state, facing, time, stateTimer = 0) {
       block(ctx, 20, -49, 7, 8, fist);
       block(ctx, -12, -47, 5, 14, sleeve);
       block(ctx, -15, -36, 7, 6, fist);
+    } else if (char.id === "xiaowang") {
+      block(ctx, 6, -51, 14, 5, sleeve);
+      block(ctx, 17, -54, 7, 11, fist);
+      block(ctx, 22, -51, 5, 5, "#dffcff");
+      block(ctx, -12, -51, 6, 14, sleeve);
+      block(ctx, -15, -42, 6, 6, fist);
     } else {
       block(ctx, 7 * facing, -56 + raise, 5, 17, sleeve);
       block(ctx, 7 * facing, -60 + raise, 8, 7, fist);
@@ -372,7 +398,7 @@ function drawArms(ctx, char, state, facing, time, stateTimer = 0) {
     block(ctx, 7 * facing, -37, 15 * facing, 5, sleeve);
     block(ctx, 19 * facing, -40, 7 * facing, 7, fist);
     block(ctx, -16 * facing, -44, 7 * facing, 5, sleeve);
-  } else if (state === "hurt" || state === "stunned") {
+  } else if (state === "hurt" || state === "stunned" || state === "frozen") {
     block(ctx, 8 * facing, -47, 11 * facing, 5, sleeve);
     block(ctx, -17 * facing, -48, 8 * facing, 5, sleeve);
   } else {
@@ -432,6 +458,15 @@ function drawXiaomeiBottle(ctx, time) {
   }
 }
 
+function drawXiaowangFocus(ctx, time) {
+  const pulse = Math.sin(time * 15) * 2;
+  block(ctx, 26, -58 + pulse, 7, 7, "#eaffff");
+  block(ctx, 27, -56 + pulse, 5, 5, "#78d9ee");
+  block(ctx, 29, -57 + pulse, 2, 2, "#ffffff");
+  block(ctx, 33, -53 - pulse, 3, 3, "#9cecff");
+  block(ctx, 23, -51 - pulse, 3, 3, "#9cecff");
+}
+
 export function drawStudent(ctx, x, y, char, options = {}) {
   const {
     facing = 1,
@@ -476,6 +511,8 @@ export function drawStudent(ctx, x, y, char, options = {}) {
         ? "#fdfdf4"
       : char.id === "xiaomei"
         ? "#baf2ef"
+      : char.id === "xiaowang"
+        ? "#c9f8ff"
       : char.id === "xiaoji" || char.id === "xiaowei"
         ? "#e3c174"
         : "#a9e5ff";
@@ -485,6 +522,8 @@ export function drawStudent(ctx, x, y, char, options = {}) {
         ? "#50d2d1"
       : char.id === "xiaomei"
         ? "#58b7bc"
+      : char.id === "xiaowang"
+        ? "#3e93b1"
       : char.id === "xiaoji" || char.id === "xiaowei"
         ? "#765433"
         : "#4cb8e7";
@@ -508,6 +547,12 @@ export function drawStudent(ctx, x, y, char, options = {}) {
         block(ctx, -13 + i * 12, -55 + (i % 2) * 3, 7, 7, shieldMain);
       }
     }
+    if (char.id === "xiaowang") {
+      block(ctx, -14, -56, 7, 7, shieldMain);
+      block(ctx, 7, -56, 7, 7, shieldMain);
+      block(ctx, -3, -61, 6, 6, shieldInk);
+      block(ctx, -9, -39, 18, 4, shieldMain);
+    }
     if (char.id === "xiaoxi") {
       block(ctx, -16, -54, 10, 8, "#ef75ad");
       block(ctx, 6, -54, 10, 8, "#50d2d1");
@@ -519,6 +564,9 @@ export function drawStudent(ctx, x, y, char, options = {}) {
   drawArms(ctx, char, state, facing, time, stateTimer);
   if (char.id === "xiaomei" && state === "special") {
     drawXiaomeiBottle(ctx, time);
+  }
+  if (char.id === "xiaowang" && state === "special") {
+    drawXiaowangFocus(ctx, time);
   }
   drawHead(ctx, char, state, facing, time + breathe * 0.1);
   if (flash) {

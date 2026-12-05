@@ -6,10 +6,10 @@ import {
   STAGE_CONFIG,
   getBoss,
   getCharacter
-} from "./characters.js?v=1.0.4";
-import { GameEngine } from "./engine.js?v=1.0.4";
-import { drawBackdrop, drawPortrait, drawStudent } from "./sprites.js?v=1.0.4";
-import { RoomClient } from "./network.js?v=1.0.4";
+} from "./characters.js?v=1.0.5";
+import { GameEngine } from "./engine.js?v=1.0.5";
+import { drawBackdrop, drawPortrait, drawStudent } from "./sprites.js?v=1.0.5";
+import { RoomClient } from "./network.js?v=1.0.5";
 
 const STORAGE = {
   selected: "class-break-clash:selected",
@@ -17,7 +17,7 @@ const STORAGE = {
   settings: "class-break-clash:settings",
   tutorialSeen: "class-break-clash:tutorial-seen"
 };
-const GAME_VERSION = "1.0.4";
+const GAME_VERSION = "1.0.5";
 
 const DEFAULT_SETTINGS = {
   sound: true,
@@ -405,6 +405,7 @@ const app = {
   selectedCharacter: getCharacter(selectedCharacterId) || CHARACTERS[0] || null,
   designSlot: 1,
   aiDifficulty: "normal",
+  aiOpponentId: null,
   progress: {
     completed: Array.isArray(storedProgress.completed)
       ? storedProgress.completed.filter((id) => BOSSES.some((boss) => boss.id === id))
@@ -1002,6 +1003,10 @@ function updateMap() {
 function updatePlayMenu() {
   const name = app.selectedCharacter?.name || "尚未选择角色";
   document.querySelector("#play-player-name").textContent = name;
+  const aiOpponent = resolveAIOpponent();
+  document.querySelector("#ai-opponent-name").textContent = aiOpponent
+    ? `${aiOpponent.name} · ${aiOpponent.archetype}`
+    : "暂无可用角色";
   const preview = document.querySelector("#play-preview");
   if (app.selectedCharacter) {
     drawPortrait(preview.getContext("2d"), preview.width, preview.height, app.selectedCharacter, {
@@ -1257,7 +1262,7 @@ function startAIBattle() {
     showToast("角色尚未设计，暂时不能开始对战");
     return;
   }
-  const opponent = chooseOpponent(app.selectedCharacter.id);
+  const opponent = resolveAIOpponent();
   if (!opponent) {
     showToast("至少需要两名已完成角色才能挑战 AI");
     return;
@@ -1275,6 +1280,63 @@ function startAIBattle() {
         { character: opponent, isBoss: false }
       ]
     }
+  });
+}
+
+function resolveAIOpponent() {
+  const selected = getCharacter(app.aiOpponentId);
+  if (selected) return selected;
+  const fallback = chooseOpponent(app.selectedCharacter?.id);
+  app.aiOpponentId = fallback?.id || null;
+  return fallback;
+}
+
+function showAIOpponentPicker() {
+  if (!app.selectedCharacter) {
+    showToast("角色尚未设计，暂时不能开始对战");
+    return;
+  }
+  if (CHARACTERS.length < 2) {
+    showToast("至少需要两名已完成角色才能挑战 AI");
+    return;
+  }
+
+  const current = resolveAIOpponent();
+  const options = CHARACTERS.map((character) => {
+    return `
+      <button
+        class="ai-character-choice${character.id === current?.id ? " selected" : ""}"
+        style="--character-color:${character.color}"
+        type="button"
+        data-ai-character="${character.id}"
+      >
+        <i aria-hidden="true"></i>
+        <strong>${character.name}</strong>
+        <small>${character.archetype} · ${character.grade}</small>
+      </button>
+    `;
+  }).join("");
+
+  const wrapper = document.createElement("div");
+  wrapper.innerHTML = `
+    <p>选择电脑接下来操控的角色，再按当前“${app.aiDifficulty === "easy" ? "轻松" : app.aiDifficulty === "hard" ? "卷王" : "认真"}”难度开战。</p>
+    <div class="ai-picker-grid">${options}</div>
+  `;
+  wrapper.querySelectorAll("[data-ai-character]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const opponent = getCharacter(button.dataset.aiCharacter);
+      if (!opponent) return;
+      app.aiOpponentId = opponent.id;
+      closeModal({ silent: true });
+      updatePlayMenu();
+      startAIBattle();
+    });
+  });
+  openModal({
+    kicker: "CPU OPPONENT",
+    title: "选择 AI 角色",
+    type: "ai-picker",
+    body: wrapper
   });
 }
 
@@ -1783,7 +1845,7 @@ document.querySelectorAll("[data-play]").forEach((button) => {
   button.addEventListener("click", () => {
     audio.play("click");
     const type = button.dataset.play;
-    if (type === "ai") startAIBattle();
+    if (type === "ai") showAIOpponentPicker();
     if (type === "local") showLocalOpponentPicker();
     if (type === "online") {
       app.flow = "online";
@@ -1791,6 +1853,8 @@ document.querySelectorAll("[data-play]").forEach((button) => {
     }
   });
 });
+
+document.querySelector("#btn-pick-ai").addEventListener("click", showAIOpponentPicker);
 
 document.querySelectorAll("[data-ai]").forEach((button) => {
   button.addEventListener("click", () => {

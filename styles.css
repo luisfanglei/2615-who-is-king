@@ -1615,6 +1615,34 @@ canvas {
   font-size: 12px;
 }
 
+.ai-loadout-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(720px, calc(100% - 40px));
+  margin: 10px auto 0;
+  padding: 7px 10px;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 15, 34, 0.72);
+  font-size: 11px;
+}
+
+.ai-loadout-row > span {
+  color: var(--muted);
+}
+
+.ai-loadout-row > strong {
+  color: var(--gold);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.ai-loadout-row .chip {
+  margin-left: 8px;
+}
+
 .chip {
   padding: 6px 14px;
   border: 2px solid var(--line);
@@ -1985,6 +2013,109 @@ canvas {
 
   .touch-controls button {
     backdrop-filter: none;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) {
+  #game-canvas {
+    width: min(calc(100vw - 260px), calc(100dvh * 16 / 9));
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  .touch-controls {
+    padding: 0;
+  }
+
+  .touch-controls .touch-dpad {
+    position: absolute;
+    bottom: max(8px, calc(8px + var(--safe-bottom)));
+    left: 9px;
+  }
+
+  .touch-controls .touch-actions {
+    position: absolute;
+    right: 9px;
+    bottom: max(8px, calc(8px + var(--safe-bottom)));
+    grid-template-columns: repeat(2, 54px);
+    gap: 7px;
+  }
+
+  .touch-controls .touch-actions button {
+    width: 54px;
+    height: 54px;
+  }
+
+  .touch-stick {
+    width: 104px;
+    height: 104px;
+  }
+
+  .stick-knob {
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+  }
+
+  .touch-controls.local-pvp {
+    padding: 0;
+  }
+
+  .touch-controls.local-pvp .player-controls {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    display: flex;
+    width: 126px;
+    height: auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .touch-controls.local-pvp .player-controls-p1 {
+    left: 7px;
+  }
+
+  .touch-controls.local-pvp .player-controls-p2 {
+    right: 7px;
+  }
+
+  .touch-controls.local-pvp .touch-dpad,
+  .touch-controls.local-pvp .touch-actions {
+    position: static;
+  }
+
+  .touch-controls.local-pvp .touch-stick {
+    width: 94px;
+    height: 94px;
+  }
+
+  .touch-controls.local-pvp .stick-knob {
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+  }
+
+  .touch-controls.local-pvp .touch-actions {
+    grid-template-columns: repeat(2, 48px);
+    gap: 5px;
+  }
+
+  .touch-controls.local-pvp .touch-actions button {
+    width: 48px;
+    height: 48px;
+    font-size: 12px;
+  }
+
+  .touch-controls.local-pvp .player-controls::after {
+    top: 0;
+    bottom: auto;
+  }
+
+  .touch-controls.local-pvp .player-controls-p2::after {
+    top: auto;
+    bottom: 0;
   }
 }
 
@@ -2424,6 +2555,49 @@ canvas {
   margin-top: 14px;
 }
 
+.ai-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.ai-character-choice {
+  display: grid;
+  grid-template-columns: 8px 1fr;
+  gap: 3px 8px;
+  min-height: 58px;
+  padding: 8px;
+  border: 2px solid rgba(18, 20, 43, 0.2);
+  background: #fffdf4;
+  color: var(--ink);
+  text-align: left;
+}
+
+.ai-character-choice:hover,
+.ai-character-choice.selected {
+  border-color: var(--ink);
+  background: #fff3bd;
+  transform: translateY(-2px);
+}
+
+.ai-character-choice i {
+  grid-row: span 2;
+  width: 8px;
+  min-height: 38px;
+  background: var(--character-color);
+  box-shadow: inset 0 0 0 2px rgba(18, 20, 43, 0.22);
+}
+
+.ai-character-choice strong {
+  font-size: 14px;
+}
+
+.ai-character-choice small {
+  color: #777281;
+  font-size: 9px;
+}
+
 .local-character-choice {
   min-height: 64px;
   padding: 8px;
@@ -2843,6 +3017,11 @@ body.in-game .noise {
     margin-top: 11px;
   }
 
+  .ai-loadout-row {
+    margin-top: 7px;
+    padding: 5px 8px;
+  }
+
   .selected-fighter-strip {
     margin-top: 10px;
     min-height: 66px;
@@ -3008,6 +3187,10 @@ body.in-game .noise {
 
   .key-sheet {
     grid-template-columns: 1fr;
+  }
+
+  .ai-picker-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .lobby-ticket {

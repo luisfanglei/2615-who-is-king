@@ -1,5 +1,5 @@
-import { STAGE_CONFIG } from "./characters.js?v=1.0.4";
-import { drawBackdrop, drawBoss, drawStudent } from "./sprites.js?v=1.0.4";
+import { STAGE_CONFIG } from "./characters.js?v=1.0.5";
+import { drawBackdrop, drawBoss, drawStudent } from "./sprites.js?v=1.0.5";
 
 const VIEW_WIDTH = 640;
 const VIEW_HEIGHT = 360;
@@ -180,6 +180,11 @@ class Fighter {
     this.poisonDamage = 0;
     this.poisonInterval = 0.5;
     this.poisonSource = -1;
+    this.freezeGauge = 0;
+    this.freezeTimer = 0;
+    this.freezeMaxTimer = 0;
+    this.freezeImmunity = 0;
+    this.freezeParticleTimer = 0;
     this.damageReductionTimer = 0;
     this.damageReduction = 0;
     this.wetStacks = 0;
@@ -208,7 +213,7 @@ class Fighter {
   }
 
   canAct() {
-    return !["hurt", "stunned", "ko"].includes(this.state);
+    return !["hurt", "stunned", "frozen", "ko"].includes(this.state);
   }
 
   isAttacking() {
@@ -575,26 +580,35 @@ export class GameEngine {
 
     const distance = Math.abs(fighter.x - opponent.x);
     const direction = opponent.x > fighter.x ? 1 : -1;
+    const bossRank = this.mode === "boss" ? fighter.character.difficulty || 1 : 1;
+    const difficulty = clamp(
+      (this.mode === "boss"
+        ? { easy: 0.58, normal: 0.78, hard: 0.96 }[this.difficulty]
+        : { easy: 0.48, normal: 0.7, hard: 0.9 }[this.difficulty]) +
+        (bossRank - 1) * 0.025,
+      0.2,
+      1
+    );
+    const baseReaction = clamp(
+      { easy: 0.3, normal: 0.17, hard: 0.09 }[this.difficulty] - (bossRank - 1) * 0.008,
+      0.06,
+      0.36
+    );
+    const reaction = baseReaction + (opponent.stealthTimer > 0 ? 0.07 : 0);
 
     if (opponent.stealthTimer > 0) {
       ai.think -= dt;
       if (ai.think <= 0) {
-        ai.think = { easy: 0.42, normal: 0.3, hard: 0.18 }[this.difficulty] + random(0.02, 0.14);
-        if (Math.random() < 0.48) input.block = true;
-        else if (Math.random() < 0.18) {
-          const blindHeavy = Math.random() < 0.25;
+        ai.think = reaction * 0.72 + random(0.01, 0.08);
+        if (Math.random() < 0.62) input.block = true;
+        else if (Math.random() < 0.32) {
+          const blindHeavy = Math.random() < 0.36;
           input[blindHeavy ? "heavyPressed" : "lightPressed"] = true;
           input[blindHeavy ? "heavy" : "light"] = true;
         }
       }
       return input;
     }
-
-    const difficulty = this.mode === "boss"
-      ? { easy: 0.45, normal: 0.71, hard: 0.94 }[this.difficulty]
-      : { easy: 0.38, normal: 0.62, hard: 0.84 }[this.difficulty];
-    const baseReaction = { easy: 0.38, normal: 0.22, hard: 0.11 }[this.difficulty];
-    const reaction = baseReaction + (opponent.stealthTimer > 0 ? 0.1 : 0);
 
     ai.think -= dt;
     ai.block = Math.max(0, ai.block - dt);
@@ -611,14 +625,22 @@ export class GameEngine {
       if (projectile.owner === fighter.slot || projectile.kind === "paper") return false;
       return Math.sign(projectile.vx) === direction && Math.abs(projectile.x - fighter.x) < 120;
     });
-    if (incoming && fighter.grounded && Math.random() < difficulty * 0.035) {
-      input.jumpPressed = true;
-      input.jump = true;
-      return input;
+    if (incoming && fighter.grounded) {
+      const defenseRoll = Math.random() < difficulty * 0.8 * dt;
+      if (defenseRoll) {
+        if (Math.abs(incoming.x - fighter.x) < 78 && fighter.guard > 18) {
+          input.block = true;
+          ai.block = 0.12 + reaction * 0.5;
+        } else {
+          input.jumpPressed = true;
+          input.jump = true;
+        }
+        return input;
+      }
     }
 
-    if (opponent.isAttacking() && distance < 76 && Math.random() < difficulty * 0.05) {
-      ai.block = reaction * random(0.8, 1.8);
+    if (opponent.isAttacking() && distance < 84 && Math.random() < difficulty * 1.75 * dt) {
+      ai.block = reaction * random(1, 2.1);
       input.block = true;
       return input;
     }
@@ -631,28 +653,43 @@ export class GameEngine {
       return input;
     }
 
-    ai.think = reaction + random(0.03, 0.18);
-    ai.aggression = clamp(difficulty + random(-0.12, 0.12), 0.18, 0.96);
+    ai.think = reaction + random(0.015, 0.11);
+    ai.aggression = clamp(difficulty + 0.08 + random(-0.05, 0.07), 0.28, 0.99);
 
     const canSpecial = fighter.energy >= MAX_ENERGY;
     const specialChance = this.mode === "boss"
-      ? fighter.character.specialChance ?? 0.36
-      : 0.38;
+      ? clamp((fighter.character.specialChance ?? 0.36) + 0.14, 0.35, 0.64)
+      : 0.56;
     if (canSpecial && Math.random() < specialChance) {
       input.specialPressed = true;
       input.special = true;
       return input;
     }
 
+    if (
+      ["hurt", "stunned"].includes(opponent.state) &&
+      distance < 92 &&
+      Math.random() < difficulty
+    ) {
+      if (distance < 67) {
+        input.heavyPressed = true;
+        input.heavy = true;
+      } else {
+        input.right = direction > 0;
+        input.left = direction < 0;
+      }
+      return input;
+    }
+
     if (this.mode === "boss" && fighter.isBoss) {
       const bossId = fighter.character.id;
       if ((bossId === "english" || bossId === "chinese") && distance > 145) {
-        if (fighter.energy >= 78 && Math.random() < specialChance * 0.7) {
+        if (fighter.energy >= 70 && Math.random() < specialChance * 0.78) {
           input.specialPressed = true;
           input.special = true;
           return input;
         }
-        ai.move = 0.55;
+        ai.move = 0.4;
         ai.direction = -direction;
         input.left = direction > 0;
         input.right = direction < 0;
@@ -661,7 +698,7 @@ export class GameEngine {
       if (
         (bossId === "math" || bossId === "director") &&
         distance < 128 &&
-        Math.random() < difficulty * 0.42
+        Math.random() < difficulty * 0.52
       ) {
         input.heavyPressed = true;
         input.heavy = true;
@@ -670,9 +707,9 @@ export class GameEngine {
     }
 
     if (distance > 77) {
-      ai.move = random(0.18, 0.42);
+      ai.move = random(0.12, 0.32);
       ai.direction = direction;
-      if (Math.random() < ai.aggression * 0.18 && distance < 120) {
+      if (Math.random() < ai.aggression * (0.24 + difficulty * 0.12) && distance < 126) {
         input.heavyPressed = true;
         input.heavy = true;
       } else {
@@ -683,13 +720,16 @@ export class GameEngine {
     }
 
     if (distance < 48) {
-      if (Math.random() < 0.23 && fighter.grounded) {
+      if (Math.random() < 0.18 + difficulty * 0.16 && fighter.grounded) {
         input.block = true;
-        ai.block = random(0.12, 0.32);
+        ai.block = random(0.1, 0.28);
         return input;
       }
-      if (Math.random() < ai.aggression) {
-        const heavy = Math.random() < (this.difficulty === "hard" ? 0.48 : 0.28);
+      if (Math.random() < clamp(ai.aggression + 0.08, 0, 1)) {
+        const heavyChance = this.difficulty === "hard"
+          ? 0.55
+          : 0.25 + difficulty * 0.28;
+        const heavy = Math.random() < heavyChance;
         if (heavy) {
           input.heavyPressed = true;
           input.heavy = true;
@@ -697,14 +737,14 @@ export class GameEngine {
           input.lightPressed = true;
           input.light = true;
         }
-      } else if (Math.random() < 0.35 && fighter.grounded) {
+      } else if (Math.random() < 0.42 && fighter.grounded) {
         input.jumpPressed = true;
         input.jump = true;
       }
       return input;
     }
 
-    ai.move = random(0.1, 0.26);
+    ai.move = random(0.08, 0.22);
     ai.direction = direction;
     input.right = direction > 0;
     input.left = direction < 0;
@@ -736,6 +776,35 @@ export class GameEngine {
     fighter.counterTimer = Math.max(0, fighter.counterTimer - dt);
     fighter.damageReductionTimer = Math.max(0, fighter.damageReductionTimer - dt);
     fighter.comboTimer = Math.max(0, fighter.comboTimer - dt);
+    fighter.freezeImmunity = Math.max(0, fighter.freezeImmunity - dt);
+    fighter.freezeTimer = Math.max(0, fighter.freezeTimer - dt);
+    if (fighter.freezeTimer > 0) {
+      fighter.freezeGauge = 100;
+      fighter.freezeParticleTimer -= dt;
+      if (fighter.freezeParticleTimer <= 0) {
+        fighter.freezeParticleTimer = 0.1;
+        for (let i = 0; i < 2; i += 1) {
+          this.particles.push({
+            x: fighter.x + random(-20, 20),
+            y: fighter.y - random(18, 72),
+            vx: random(-18, 18),
+            vy: random(-28, -8),
+            life: random(0.2, 0.38),
+            maxLife: 0.38,
+            size: random(2, 4),
+            color: Math.random() > 0.5 ? "#dffcff" : "#7edcff",
+            gravity: -8
+          });
+        }
+      }
+    } else if (fighter.state === "frozen") {
+      fighter.freezeGauge = 0;
+      fighter.freezeImmunity = 0.9;
+      fighter.setIdle();
+      this.addFloater("解冻", fighter.x, fighter.y - 82, "#b9f3ff", 10);
+    } else if (fighter.freezeGauge > 0) {
+      fighter.freezeGauge = Math.max(0, fighter.freezeGauge - dt * 3.2);
+    }
     if (fighter.comboTimer <= 0 && !fighter.isAttacking()) {
       fighter.comboCount = 0;
     }
@@ -786,6 +855,13 @@ export class GameEngine {
           return;
         }
       }
+    }
+
+    if (fighter.state === "frozen") {
+      fighter.attack = null;
+      fighter.vx = fighter.grounded ? moveTowards(fighter.vx, 0, 1300 * dt) : fighter.vx * 0.94;
+      this.applyPhysics(fighter, dt);
+      return;
     }
 
     if (fighter.state === "ko") {
@@ -1158,7 +1234,8 @@ export class GameEngine {
           ttl: 1.7,
           gravity: 0,
           stun: attack.kind === "heavy" ? 0.28 : 0.17,
-          wet: projectileProfile.wet || 0
+          wet: projectileProfile.wet || 0,
+          freeze: projectileProfile.freeze || 0
         });
         if (projectileProfile.kind === "bubble" || projectileProfile.kind === "bigbubble") {
           const burstCount = projectileProfile.kind === "bigbubble" ? 8 : 5;
@@ -1188,7 +1265,8 @@ export class GameEngine {
     }
 
     const throwsProjectile = (fighter.character.rangedLight && attack.kind === "light") ||
-      Boolean(projectileProfile);
+      Boolean(projectileProfile) ||
+      Boolean(attack.projectileOnly);
     if (!throwsProjectile && !attack.hit && t >= attack.activeStart && t <= attack.activeEnd) {
       const distance = Math.abs(opponent.x - fighter.x);
       const inFront = (opponent.x - fighter.x) * fighter.facing > -12;
@@ -1514,6 +1592,45 @@ export class GameEngine {
       return;
     }
 
+    if (type === "icewave") {
+      if (fighter.specialStep === 0 && t >= 0.32) {
+        fighter.specialStep = 1;
+        if (fighter.attack) fighter.attack.projectileOnly = true;
+        this.spawnProjectile(fighter, {
+          x: fighter.x + fighter.facing * 38,
+          y: GROUND_Y - 21,
+          vx: fighter.facing * 178,
+          vy: 0,
+          damage: 18,
+          guardDamage: 29,
+          kind: "icewave",
+          width: 56,
+          height: 42,
+          ttl: 2.15,
+          gravity: 0,
+          stun: 0.46,
+          freeze: 48
+        });
+        for (let i = 0; i < 12; i += 1) {
+          this.particles.push({
+            x: fighter.x + fighter.facing * random(18, 48),
+            y: GROUND_Y - random(2, 34),
+            vx: fighter.facing * random(25, 125),
+            vy: random(-72, -18),
+            life: random(0.32, 0.62),
+            maxLife: 0.62,
+            size: random(2, 6),
+            color: Math.random() > 0.45 ? "#d9fbff" : "#72d9f6",
+            gravity: 95
+          });
+        }
+        this.addFloater("冰冰冰！", fighter.x + fighter.facing * 42, fighter.y - 84, "#dffcff", 14);
+        this.shake = Math.max(this.shake, 5);
+        this.callbacks.onSound?.("wave");
+      }
+      return;
+    }
+
     if (type === "rosefield") {
       if (fighter.specialStep === 0 && t >= 0.48) {
         fighter.specialStep = 1;
@@ -1623,6 +1740,7 @@ export class GameEngine {
       color: options.color || null,
       charm: options.charm || 0,
       poison: options.poison || null,
+      freeze: options.freeze || 0,
       wet: options.wet || 0,
       dead: false,
       age: 0
@@ -1675,6 +1793,7 @@ export class GameEngine {
       if (defender.guard <= 0) {
         this.breakGuard(defender);
       }
+      this.applyFreeze(attacker, defender, attack, 0.42);
       if (defender.health <= 0) this.knockOut(defender, attacker);
       return;
     }
@@ -1717,6 +1836,7 @@ export class GameEngine {
       this.spawnHitSparks(defender.x, defender.y - 48, "#ffd26f", 7);
       this.addFloater("霸体！", defender.x, defender.y - 84, "#ffd26f", 12);
       this.hitStop = 0.035;
+      this.applyFreeze(attacker, defender, attack, 0.68);
       if (defender.health <= 0) this.knockOut(defender, attacker);
       return;
     }
@@ -1788,7 +1908,55 @@ export class GameEngine {
     );
     this.hitStop = attack.kind === "special" ? 0.095 : attack.kind === "heavy" ? 0.075 : 0.04;
     this.callbacks.onSound?.(attack.kind === "heavy" ? "heavyHit" : "hit");
+    this.applyFreeze(attacker, defender, attack, 1);
     if (defender.health <= 0) this.knockOut(defender, attacker);
+  }
+
+  applyFreeze(attacker, defender, attack, multiplier = 1) {
+    if (
+      defender.state === "ko" ||
+      defender.freezeTimer > 0 ||
+      defender.freezeImmunity > 0
+    ) {
+      return;
+    }
+    const passiveAmount = attacker.character.freezeOnNormal?.[attack.kind] || 0;
+    const freezeAmount = attack.freeze ?? passiveAmount;
+    if (freezeAmount <= 0) return;
+
+    const resistance = defender.isBoss ? 0.55 : 1;
+    defender.freezeGauge = Math.min(100, defender.freezeGauge + freezeAmount * multiplier * resistance);
+    for (let i = 0; i < Math.max(2, Math.round(freezeAmount / 5)); i += 1) {
+      this.particles.push({
+        x: defender.x + random(-16, 16),
+        y: defender.y - random(22, 68),
+        vx: random(-28, 28),
+        vy: random(-42, -10),
+        life: random(0.2, 0.42),
+        maxLife: 0.42,
+        size: random(2, 4),
+        color: Math.random() > 0.45 ? "#dffcff" : "#71d8f2",
+        gravity: -10
+      });
+    }
+    if (defender.freezeGauge < 100) return;
+
+    const duration = defender.isBoss ? 0.58 : 1.15;
+    defender.freezeGauge = 100;
+    defender.freezeTimer = duration;
+    defender.freezeMaxTimer = duration;
+    defender.freezeParticleTimer = 0;
+    defender.state = "frozen";
+    defender.stateTimer = 0;
+    defender.attack = null;
+    defender.vx = 0;
+    defender.charmTimer = 0;
+    defender.hitstun = 0;
+    this.spawnHitSparks(defender.x, defender.y - 42, "#c8f7ff", 14);
+    this.addFloater("冻住啦！", defender.x, defender.y - 100, "#e7fdff", 15);
+    this.shake = Math.max(this.shake, defender.isBoss ? 4 : 7);
+    this.hitStop = Math.max(this.hitStop, 0.055);
+    this.callbacks.onSound?.("wave");
   }
 
   breakGuard(fighter) {
@@ -1939,7 +2107,8 @@ export class GameEngine {
           knockback: projectile.damage > 16 ? 180 : 82,
           launch: projectile.damage > 16 ? 95 : 0,
           charm: projectile.charm || 0,
-          poison: projectile.poison || null
+          poison: projectile.poison || null,
+          freeze: projectile.freeze || 0
         }, "projectile");
         if (["bubble", "bigbubble", "water"].includes(projectile.kind)) {
           this.spawnHitSparks(
@@ -1952,6 +2121,14 @@ export class GameEngine {
             this.addFloater("哗啦！", projectile.x, projectile.y - 24, "#bffcff", 11);
             this.shake = Math.max(this.shake, 4);
           }
+        }
+        if (["iceshard", "frostorb", "icewave"].includes(projectile.kind)) {
+          this.spawnHitSparks(
+            projectile.x,
+            projectile.y,
+            projectile.kind === "icewave" ? "#e8feff" : "#9ceaff",
+            projectile.kind === "icewave" ? 13 : 7
+          );
         }
         if (projectile.kind === "doodle") {
           this.explosions.push({
@@ -2418,6 +2595,10 @@ export class GameEngine {
         poisonDamage: fighter.poisonDamage,
         poisonInterval: fighter.poisonInterval,
         poisonSource: fighter.poisonSource,
+        freezeGauge: fighter.freezeGauge,
+        freezeTimer: fighter.freezeTimer,
+        freezeMaxTimer: fighter.freezeMaxTimer,
+        freezeImmunity: fighter.freezeImmunity,
         damageReductionTimer: fighter.damageReductionTimer,
         damageReduction: fighter.damageReduction,
         trainingRefillTimer: fighter.trainingRefillTimer,
@@ -2618,6 +2799,55 @@ export class GameEngine {
         ...options,
         scale: 1.02
       });
+    }
+
+    if (fighter.freezeTimer > 0) {
+      ctx.save();
+      const x = Math.round(fighter.x);
+      const y = Math.round(fighter.y);
+      const pulse = 0.7 + Math.sin(this.now * 12) * 0.08;
+
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = "#245765";
+      ctx.fillRect(x - 19, y - 78, 38, 79);
+      ctx.fillRect(x - 23, y - 70, 46, 63);
+      ctx.fillRect(x - 16, y - 84, 32, 91);
+
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = "#84dcef";
+      ctx.fillRect(x - 17, y - 76, 34, 75);
+      ctx.fillRect(x - 21, y - 68, 42, 59);
+      ctx.fillRect(x - 14, y - 82, 28, 85);
+
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = "#eaffff";
+      ctx.fillRect(x - 12, y - 75, 7, 66);
+      ctx.fillRect(x - 17, y - 68, 4, 42);
+      ctx.fillRect(x + 9, y - 72, 4, 50);
+      ctx.fillRect(x + 3, y - 23, 12, 5);
+      ctx.fillRect(x - 16, y - 18, 9, 3);
+
+      ctx.globalAlpha = 0.86;
+      ctx.fillStyle = "#e9ffff";
+      ctx.fillRect(x - 2, y - 78, 2, 12);
+      ctx.fillRect(x - 7, y - 65, 3, 15);
+      ctx.fillRect(x + 6, y - 56, 2, 19);
+      ctx.fillRect(x - 13, y - 40, 5, 2);
+      ctx.fillRect(x + 2, y - 35, 8, 2);
+
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = "#dffcff";
+      ctx.beginPath();
+      ctx.moveTo(x - 17, y - 83);
+      ctx.lineTo(x - 7, y - 92);
+      ctx.lineTo(x - 2, y - 82);
+      ctx.lineTo(x + 7, y - 90);
+      ctx.lineTo(x + 15, y - 81);
+      ctx.lineTo(x + 17, y - 77);
+      ctx.lineTo(x - 17, y - 77);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
 
     if (fighter.energy >= MAX_ENERGY) {
@@ -2824,6 +3054,67 @@ export class GameEngine {
           ctx.fillRect(-width * 0.36, height * 0.2, 5, 4);
           ctx.fillRect(width * 0.1, -height * 0.35, 4, 4);
         }
+      } else if (projectile.kind === "iceshard") {
+        const pulse = 0.66 + Math.sin(projectile.age * 24) * 0.18;
+        ctx.globalAlpha = 0.24;
+        ctx.fillStyle = "#bdf8ff";
+        ctx.fillRect(-projectile.width * 0.9, -3, projectile.width * 0.75, 6);
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = "#cefaff";
+        ctx.fillRect(-8, -7, 16, 14);
+        ctx.fillStyle = "#5cc7e2";
+        ctx.fillRect(-5, -5, 10, 10);
+        ctx.fillStyle = "#f4ffff";
+        ctx.fillRect(-3, -4, 5, 4);
+        ctx.fillStyle = "#2f7692";
+        ctx.fillRect(5, -2, 4, 4);
+        ctx.fillRect(-9, 1, 3, 3);
+      } else if (projectile.kind === "frostorb") {
+        const spin = projectile.age * 9;
+        ctx.globalAlpha = 0.2;
+        ctx.fillStyle = "#95ecff";
+        ctx.fillRect(-projectile.width * 0.7, -projectile.height * 0.7, projectile.width * 1.4, projectile.height * 1.4);
+        ctx.globalAlpha = 0.96;
+        ctx.fillStyle = "#245f78";
+        ctx.fillRect(-12, -15, 24, 30);
+        ctx.fillRect(-15, -12, 30, 24);
+        ctx.fillStyle = "#6dd8ec";
+        ctx.fillRect(-10, -13, 20, 26);
+        ctx.fillRect(-13, -10, 26, 20);
+        ctx.fillStyle = "#dffcff";
+        ctx.fillRect(-6, -8, 10, 8);
+        ctx.fillRect(-3, -11, 5, 14);
+        for (let i = 0; i < 4; i += 1) {
+          const angle = spin + i * Math.PI / 2;
+          ctx.fillStyle = i % 2 ? "#f3ffff" : "#48b9d6";
+          ctx.fillRect(
+            Math.round(Math.cos(angle) * 20),
+            Math.round(Math.sin(angle) * 20),
+            4,
+            4
+          );
+        }
+      } else if (projectile.kind === "icewave") {
+        const churn = Math.sin(projectile.age * 18) * 2;
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = "#d8fbff";
+        ctx.fillRect(-projectile.width * 0.72, -projectile.height * 0.58, projectile.width * 1.25, projectile.height * 1.12);
+        ctx.globalAlpha = 0.94;
+        for (let i = 0; i < 6; i += 1) {
+          const ix = -22 + i * 10;
+          const height = 12 + ((i * 13) % 26);
+          ctx.fillStyle = i % 2 ? "#73d8ed" : "#bff8ff";
+          ctx.fillRect(ix, -height + churn, 8, height);
+          ctx.fillRect(ix + 3, -height - 5 + churn, 4, 7);
+          ctx.fillStyle = "#efffff";
+          ctx.fillRect(ix + 1, -height + 3 + churn, 2, 5);
+        }
+        ctx.fillStyle = "#24647d";
+        ctx.fillRect(-30, 16, 60, 5);
+        ctx.fillStyle = "#bff8ff";
+        for (let i = 0; i < 5; i += 1) {
+          ctx.fillRect(-32 + i * 15, -5 + Math.sin(projectile.age * 20 + i) * 6, 5, 5);
+        }
       } else if (projectile.kind === "water") {
         const streak = Math.sin(projectile.age * 26) * 2;
         ctx.globalAlpha = 0.28;
@@ -3008,7 +3299,7 @@ export class GameEngine {
     const title = fighter.isBoss ? fighter.character.title || "" : fighter.character.archetype || "";
     ctx.save();
     ctx.fillStyle = "#0f1428";
-    ctx.fillRect(x - 3, y - 3, width + 6, 45);
+    ctx.fillRect(x - 3, y - 3, width + 6, 51);
     ctx.fillStyle = "#e7dbbd";
     ctx.fillRect(x, y, width, 3);
     ctx.fillStyle = "#363b55";
@@ -3050,6 +3341,26 @@ export class GameEngine {
     } else {
       ctx.fillRect(x + 3, y + 34, (width - 6) * energyRatio, 4);
     }
+
+    ctx.fillStyle = "#152a3d";
+    ctx.fillRect(x + 3, y + 40, width - 6, 5);
+    const freezeRatio = clamp(fighter.freezeGauge / 100, 0, 1);
+    ctx.fillStyle = fighter.freezeTimer > 0
+      ? (Math.floor(this.now * 10) % 2 ? "#ffffff" : "#78dff5")
+      : freezeRatio >= 0.7 ? "#b9f5ff" : "#78cfe8";
+    if (mirrored) {
+      ctx.fillRect(x + 3 + (width - 6) * (1 - freezeRatio), y + 40, (width - 6) * freezeRatio, 5);
+    } else {
+      ctx.fillRect(x + 3, y + 40, (width - 6) * freezeRatio, 5);
+    }
+    ctx.fillStyle = "rgba(255,255,255,0.46)";
+    for (let tick = 1; tick < 4; tick += 1) {
+      ctx.fillRect(x + 3 + (width - 6) * tick / 4, y + 40, 1, 5);
+    }
+    ctx.font = "900 6px ui-monospace, monospace";
+    ctx.textAlign = mirrored ? "right" : "left";
+    ctx.fillStyle = "#efffff";
+    ctx.fillText("冰", mirrored ? x + width - 5 : x + 6, y + 45);
 
     ctx.font = "900 9px ui-monospace, Menlo, monospace";
     ctx.textAlign = mirrored ? "right" : "left";
@@ -3095,6 +3406,22 @@ export class GameEngine {
         color: POISON_COLORS[Math.floor(this.now * 8) % POISON_COLORS.length]
       });
     }
+    if (fighter.freezeTimer > 0) {
+      effects.push({
+        label: "冻结",
+        timer: fighter.freezeTimer,
+        max: fighter.freezeMaxTimer || 1.15,
+        color: "#c9f8ff"
+      });
+    } else if (fighter.freezeGauge > 0) {
+      effects.push({
+        label: "冰霜",
+        timer: fighter.freezeGauge,
+        max: 100,
+        color: "#8ee8f8",
+        percent: true
+      });
+    }
     if (fighter.damageReductionTimer > 0) {
       effects.push({
         label: "减伤",
@@ -3135,7 +3462,11 @@ export class GameEngine {
       ctx.font = "800 7px 'PingFang SC', 'Microsoft YaHei', sans-serif";
       ctx.textAlign = mirrored ? "right" : "left";
       ctx.fillStyle = effect.color;
-      const value = effect.count ? `${effect.timer}/3` : `${effect.timer.toFixed(1)}s`;
+      const value = effect.count
+        ? `${effect.timer}/3`
+        : effect.percent
+          ? `${Math.round(effect.timer)}%`
+          : `${effect.timer.toFixed(1)}s`;
       ctx.fillText(`${effect.label} ${value}`, mirrored ? x + width : x, rowTop + 5);
       const barWidth = 48;
       const barX = mirrored ? x + width - barWidth : x + 58;
