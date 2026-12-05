@@ -89,7 +89,40 @@ def main() -> None:
     assert controls["positions"][0] > before[0] + 5, {"before": before, "after": controls}
     assert controls["positions"][1] < before[1] - 5, {"before": before, "after": controls}
     screenshot(client, "/tmp/class-break-local-two-player-mobile.png")
-    print(json.dumps({"layout": layout, "controls": controls}, ensure_ascii=False))
+
+    client.call("Emulation.setDeviceMetricsOverride", {
+        "width": 390,
+        "height": 844,
+        "deviceScaleFactor": 2,
+        "mobile": True,
+    })
+    time.sleep(0.4)
+    portrait = evaluate(client, """
+      (() => {
+        const sticks = [...document.querySelectorAll('[data-joystick]')];
+        const p2 = document.querySelector('.player-controls-p2');
+        return {
+          p2Display: getComputedStyle(p2).display,
+          viewport: { width: innerWidth, height: innerHeight },
+          sticks: sticks.map((stick) => {
+            const rect = stick.getBoundingClientRect();
+            return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+          })
+        };
+      })()
+    """)
+    assert portrait["p2Display"] != "none", portrait
+    assert len(portrait["sticks"]) == 2, portrait
+    assert all(
+        0 <= stick["left"] < stick["right"] <= portrait["viewport"]["width"]
+        for stick in portrait["sticks"]
+    ), portrait
+    screenshot(client, "/tmp/class-break-local-two-player-portrait.png")
+    print(json.dumps({
+        "layout": layout,
+        "controls": controls,
+        "portrait": portrait
+    }, ensure_ascii=False))
 
 
 if __name__ == "__main__":

@@ -6,10 +6,10 @@ import {
   STAGE_CONFIG,
   getBoss,
   getCharacter
-} from "./characters.js?v=1.0.5";
-import { GameEngine } from "./engine.js?v=1.0.5";
-import { drawBackdrop, drawPortrait, drawStudent } from "./sprites.js?v=1.0.5";
-import { RoomClient } from "./network.js?v=1.0.5";
+} from "./characters.js?v=1.0.6";
+import { GameEngine } from "./engine.js?v=1.0.6";
+import { drawBackdrop, drawPortrait, drawStudent } from "./sprites.js?v=1.0.6";
+import { RoomClient } from "./network.js?v=1.0.6";
 
 const STORAGE = {
   selected: "class-break-clash:selected",
@@ -17,7 +17,7 @@ const STORAGE = {
   settings: "class-break-clash:settings",
   tutorialSeen: "class-break-clash:tutorial-seen"
 };
-const GAME_VERSION = "1.0.5";
+const GAME_VERSION = "1.0.6";
 
 const DEFAULT_SETTINGS = {
   sound: true,
@@ -183,6 +183,7 @@ class Controls {
     this.pressed = new Set();
     this.touchHeldByPlayer = [new Set(), new Set()];
     this.touchPressedByPlayer = [new Set(), new Set()];
+    this.touchPointerReleases = new Map();
     this.onPause = null;
     this.players = [
       {
@@ -207,6 +208,7 @@ class Controls {
     this.bindKeyboard();
     this.bindTouch();
     this.bindJoystick();
+    this.bindGlobalTouchRelease();
   }
 
   get touchHeld() {
@@ -250,7 +252,34 @@ class Controls {
 
     window.addEventListener("blur", () => {
       this.held.clear();
-      this.touchHeldByPlayer.forEach((actions) => actions.clear());
+      this.clearTouchInputs();
+    });
+  }
+
+  clearTouchInputs() {
+    this.touchPointerReleases.clear();
+    this.touchHeldByPlayer.forEach((actions) => actions.clear());
+    document.querySelectorAll("[data-touch].pressed").forEach((button) => {
+      button.classList.remove("pressed");
+    });
+    document.querySelectorAll("[data-joystick]").forEach((stick) => {
+      stick.classList.remove("active");
+      const knob = stick.querySelector("[data-joystick-knob]");
+      if (knob) knob.style.transform = "translate(0, 0)";
+    });
+  }
+
+  bindGlobalTouchRelease() {
+    const releasePointer = (event) => {
+      const release = this.touchPointerReleases.get(event.pointerId);
+      if (!release) return;
+      event.preventDefault();
+      release(event);
+    };
+    window.addEventListener("pointerup", releasePointer, { capture: true, passive: false });
+    window.addEventListener("pointercancel", releasePointer, { capture: true, passive: false });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) this.clearTouchInputs();
     });
   }
 
@@ -267,6 +296,7 @@ class Controls {
         }
         held.add(action);
         button.classList.add("pressed");
+        this.touchPointerReleases.set(event.pointerId, release);
         try {
           button.setPointerCapture?.(event.pointerId);
         } catch {
@@ -275,12 +305,16 @@ class Controls {
       };
       const release = (event) => {
         event?.preventDefault();
+        if (event && this.touchPointerReleases.get(event.pointerId) === release) {
+          this.touchPointerReleases.delete(event.pointerId);
+        }
         held.delete(action);
         button.classList.remove("pressed");
       };
       button.addEventListener("pointerdown", press);
       button.addEventListener("pointerup", release);
       button.addEventListener("pointercancel", release);
+      button.addEventListener("lostpointercapture", release);
       button.addEventListener("pointerleave", (event) => {
         if (event.buttons === 0) release(event);
       });
@@ -327,6 +361,9 @@ class Controls {
       const releaseStick = (event) => {
         if (pointerId !== null && event.pointerId !== pointerId) return;
         event?.preventDefault();
+        if (event && this.touchPointerReleases.get(event.pointerId) === releaseStick) {
+          this.touchPointerReleases.delete(event.pointerId);
+        }
         pointerId = null;
         for (const action of joystickActions) held.delete(action);
         knob.style.transform = "translate(0, 0)";
@@ -336,6 +373,7 @@ class Controls {
       stick.addEventListener("pointerdown", (event) => {
         event.preventDefault();
         pointerId = event.pointerId;
+        this.touchPointerReleases.set(pointerId, releaseStick);
         try {
           stick.setPointerCapture?.(pointerId);
         } catch {
@@ -1076,6 +1114,10 @@ function launchBattle(config) {
     "local-pvp",
     config.engine.playType === "local"
   );
+  document.body.classList.toggle(
+    "local-pvp-active",
+    config.engine.playType === "local"
+  );
   const canvas = document.querySelector("#game-canvas");
   if (app.game) {
     app.game.stop();
@@ -1424,6 +1466,7 @@ function quitBattle() {
   const type = app.battleContext?.type;
   app.battleContext = null;
   document.querySelector("#touch-controls").classList.remove("local-pvp");
+  document.body.classList.remove("local-pvp-active");
   document.body.classList.remove("in-game");
   closeModal({ silent: true });
   if (type === "online") showScreen("online");
@@ -1440,6 +1483,7 @@ function leaveBattleUI() {
   }
   app.battleContext = null;
   document.querySelector("#touch-controls").classList.remove("local-pvp");
+  document.body.classList.remove("local-pvp-active");
   document.body.classList.remove("in-game");
   closeModal({ silent: true });
 }
