@@ -1,4 +1,4 @@
-const CACHE_NAME = "class-break-clash-v1.0.0";
+const CACHE_NAME = "class-break-clash-v1.0.1";
 const APP_SHELL = [
   "./",
   "./index.html",

@@ -17,7 +17,7 @@ const STORAGE = {
   settings: "class-break-clash:settings",
   tutorialSeen: "class-break-clash:tutorial-seen"
 };
-const GAME_VERSION = "1.0.0";
+const GAME_VERSION = "1.0.1";
 
 const DEFAULT_SETTINGS = {
   sound: true,
@@ -181,8 +181,8 @@ class Controls {
   constructor() {
     this.held = new Set();
     this.pressed = new Set();
-    this.touchHeld = new Set();
-    this.touchPressed = new Set();
+    this.touchHeldByPlayer = [new Set(), new Set()];
+    this.touchPressedByPlayer = [new Set(), new Set()];
     this.onPause = null;
     this.players = [
       {
@@ -207,6 +207,14 @@ class Controls {
     this.bindKeyboard();
     this.bindTouch();
     this.bindJoystick();
+  }
+
+  get touchHeld() {
+    return this.touchHeldByPlayer[0];
+  }
+
+  get touchPressed() {
+    return this.touchPressedByPlayer[0];
   }
 
   isTypingTarget(target) {
@@ -242,25 +250,32 @@ class Controls {
 
     window.addEventListener("blur", () => {
       this.held.clear();
-      this.touchHeld.clear();
+      this.touchHeldByPlayer.forEach((actions) => actions.clear());
     });
   }
 
   bindTouch() {
     document.querySelectorAll("[data-touch]").forEach((button) => {
       const action = button.dataset.touch;
+      const player = Number(button.dataset.touchPlayer || 0);
+      const held = this.touchHeldByPlayer[player];
+      const pressed = this.touchPressedByPlayer[player];
       const press = (event) => {
         event.preventDefault();
-        if (!this.touchHeld.has(action)) {
-          this.touchPressed.add(action);
+        if (!held.has(action)) {
+          pressed.add(action);
         }
-        this.touchHeld.add(action);
+        held.add(action);
         button.classList.add("pressed");
-        button.setPointerCapture?.(event.pointerId);
+        try {
+          button.setPointerCapture?.(event.pointerId);
+        } catch {
+          // Synthetic test events do not own a browser pointer capture.
+        }
       };
       const release = (event) => {
         event?.preventDefault();
-        this.touchHeld.delete(action);
+        held.delete(action);
         button.classList.remove("pressed");
       };
       button.addEventListener("pointerdown", press);
@@ -274,66 +289,70 @@ class Controls {
   }
 
   bindJoystick() {
-    const stick = document.querySelector("[data-joystick]");
-    const knob = document.querySelector("[data-joystick-knob]");
-    if (!stick || !knob) return;
-    let pointerId = null;
-    const joystickActions = ["left", "right", "jump"];
+    document.querySelectorAll("[data-joystick]").forEach((stick) => {
+      const knob = stick.querySelector("[data-joystick-knob]");
+      if (!knob) return;
+      const player = Number(stick.dataset.player || 0);
+      const held = this.touchHeldByPlayer[player];
+      const pressed = this.touchPressedByPlayer[player];
+      let pointerId = null;
+      const joystickActions = ["left", "right", "jump"];
 
-    const updateStick = (event) => {
-      if (pointerId !== null && event.pointerId !== pointerId) return;
-      const rect = stick.getBoundingClientRect();
-      const centerX = rect.left + rect.width / 2;
-      const centerY = rect.top + rect.height / 2;
-      const maxDistance = rect.width * 0.31;
-      let dx = event.clientX - centerX;
-      let dy = event.clientY - centerY;
-      const distance = Math.hypot(dx, dy);
-      if (distance > maxDistance) {
-        dx = (dx / distance) * maxDistance;
-        dy = (dy / distance) * maxDistance;
-      }
-      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      const updateStick = (event) => {
+        if (pointerId !== null && event.pointerId !== pointerId) return;
+        const rect = stick.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        const maxDistance = rect.width * 0.31;
+        let dx = event.clientX - centerX;
+        let dy = event.clientY - centerY;
+        const distance = Math.hypot(dx, dy);
+        if (distance > maxDistance) {
+          dx = (dx / distance) * maxDistance;
+          dy = (dy / distance) * maxDistance;
+        }
+        knob.style.transform = `translate(${dx}px, ${dy}px)`;
 
-      const wasJumping = this.touchHeld.has("jump");
-      for (const action of joystickActions) this.touchHeld.delete(action);
-      if (dx < -12) this.touchHeld.add("left");
-      if (dx > 12) this.touchHeld.add("right");
-      if (dy < -maxDistance * 0.48) {
-        this.touchHeld.add("jump");
-        if (!wasJumping) this.touchPressed.add("jump");
-      }
-      stick.classList.toggle("active", this.touchHeld.has("left") || this.touchHeld.has("right") || this.touchHeld.has("jump"));
-    };
+        const wasJumping = held.has("jump");
+        for (const action of joystickActions) held.delete(action);
+        if (dx < -12) held.add("left");
+        if (dx > 12) held.add("right");
+        if (dy < -maxDistance * 0.48) {
+          held.add("jump");
+          if (!wasJumping) pressed.add("jump");
+        }
+        stick.classList.toggle("active", held.has("left") || held.has("right") || held.has("jump"));
+      };
 
-    const releaseStick = (event) => {
-      if (pointerId !== null && event.pointerId !== pointerId) return;
-      event?.preventDefault();
-      pointerId = null;
-      for (const action of joystickActions) this.touchHeld.delete(action);
-      knob.style.transform = "translate(0, 0)";
-      stick.classList.remove("active");
-    };
+      const releaseStick = (event) => {
+        if (pointerId !== null && event.pointerId !== pointerId) return;
+        event?.preventDefault();
+        pointerId = null;
+        for (const action of joystickActions) held.delete(action);
+        knob.style.transform = "translate(0, 0)";
+        stick.classList.remove("active");
+      };
 
-    stick.addEventListener("pointerdown", (event) => {
-      event.preventDefault();
-      pointerId = event.pointerId;
-      try {
-        stick.setPointerCapture?.(pointerId);
-      } catch {
-        // Synthetic test events do not own a browser pointer capture.
-      }
-      updateStick(event);
+      stick.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        pointerId = event.pointerId;
+        try {
+          stick.setPointerCapture?.(pointerId);
+        } catch {
+          // Synthetic test events do not own a browser pointer capture.
+        }
+        updateStick(event);
+      });
+      stick.addEventListener("pointermove", (event) => {
+        if (pointerId === null) return;
+        event.preventDefault();
+        updateStick(event);
+      });
+      stick.addEventListener("pointerup", releaseStick);
+      stick.addEventListener("pointercancel", releaseStick);
+      stick.addEventListener("lostpointercapture", releaseStick);
+      stick.addEventListener("contextmenu", (event) => event.preventDefault());
     });
-    stick.addEventListener("pointermove", (event) => {
-      if (pointerId === null) return;
-      event.preventDefault();
-      updateStick(event);
-    });
-    stick.addEventListener("pointerup", releaseStick);
-    stick.addEventListener("pointercancel", releaseStick);
-    stick.addEventListener("lostpointercapture", releaseStick);
-    stick.addEventListener("contextmenu", (event) => event.preventDefault());
   }
 
   getPlayer(index) {
@@ -355,16 +374,16 @@ class Controls {
       if (this.held.has(code)) result[action] = true;
       if (this.pressed.has(code)) result[`${action}Pressed`] = true;
     }
-    if (index === 0) {
-      for (const action of this.touchHeld) result[action] = true;
-      for (const action of this.touchPressed) result[`${action}Pressed`] = true;
-    }
+    const touchHeld = this.touchHeldByPlayer[index] || new Set();
+    const touchPressed = this.touchPressedByPlayer[index] || new Set();
+    for (const action of touchHeld) result[action] = true;
+    for (const action of touchPressed) result[`${action}Pressed`] = true;
     return result;
   }
 
   endFrame() {
     this.pressed.clear();
-    this.touchPressed.clear();
+    this.touchPressedByPlayer.forEach((actions) => actions.clear());
   }
 }
 
@@ -671,7 +690,7 @@ function showHelp() {
         <div class="help-item"><b>L / /</b>能量满时释放专属必杀</div>
       </div>
       <p>挨打、打中和挡招都会积攒能量。护盾被打破会短暂眩晕。连续命中会累积连击，但伤害会逐渐衰减。</p>
-      <p><b>手机：</b>左下摇杆左右移动、向上推跳跃；右侧防御、轻击、重击和必杀。建议横屏并开启全屏。</p>
+      <p><b>手机：</b>左下摇杆左右移动、向上推跳跃；右侧防御、轻击、重击和必杀。双人同屏时会显示左右两套独立摇杆和按钮。</p>
     `,
     actions: [{ label: "知道了", primary: true, onClick: closeModal }]
   });
@@ -1048,6 +1067,10 @@ function chooseOpponent(characterId) {
 function launchBattle(config) {
   tryFullscreen();
   closeModal({ silent: true });
+  document.querySelector("#touch-controls").classList.toggle(
+    "local-pvp",
+    config.engine.playType === "local"
+  );
   const canvas = document.querySelector("#game-canvas");
   if (app.game) {
     app.game.stop();
@@ -1268,7 +1291,7 @@ function showLocalOpponentPicker() {
     return `<button class="pixel-button local-character-choice" type="button" data-character="${character.id}">${character.name} · ${character.archetype}</button>`;
   }).join("");
   const wrapper = document.createElement("div");
-  wrapper.innerHTML = `<p>P2 使用方向键移动，逗号、句号、斜杠攻击。</p><div class="local-picker-grid">${options}</div>`;
+  wrapper.innerHTML = `<p>电脑 P2 使用方向键和逗号、句号、斜杠。手机双人同屏时，P2 使用右下方的独立摇杆和按钮。</p><div class="local-picker-grid">${options}</div>`;
   wrapper.querySelectorAll("[data-character]").forEach((button) => {
     button.addEventListener("click", () => {
       const opponent = getCharacter(button.dataset.character);
@@ -1338,6 +1361,7 @@ function quitBattle() {
   }
   const type = app.battleContext?.type;
   app.battleContext = null;
+  document.querySelector("#touch-controls").classList.remove("local-pvp");
   document.body.classList.remove("in-game");
   closeModal({ silent: true });
   if (type === "online") showScreen("online");
@@ -1353,6 +1377,7 @@ function leaveBattleUI() {
     app.game = null;
   }
   app.battleContext = null;
+  document.querySelector("#touch-controls").classList.remove("local-pvp");
   document.body.classList.remove("in-game");
   closeModal({ silent: true });
 }

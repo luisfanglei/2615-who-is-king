@@ -40,7 +40,7 @@
           <button class="text-button" data-open="help" type="button">操作说明</button>
           <button class="text-button" data-open="settings" type="button">声音设置</button>
         </div>
-        <div class="version-tag">OFFICIAL RELEASE · v1.0</div>
+        <div class="version-tag">OFFICIAL RELEASE · v1.0.1</div>
       </div>
       <div class="title-fighters" aria-hidden="true">
         <canvas id="title-canvas" width="640" height="250"></canvas>
@@ -320,21 +320,41 @@
         <canvas id="game-canvas" width="640" height="360" aria-label="横版格斗游戏画面"></canvas>
         <div class="portrait-hint" aria-hidden="true">↻ 横屏游玩视野更完整</div>
         <div class="touch-controls" id="touch-controls" role="group" aria-label="触屏操作按钮">
-          <div class="touch-dpad">
-            <div class="touch-stick" data-joystick role="group" aria-label="移动摇杆，左右移动，向上推跳跃">
-              <span class="stick-axis horizontal" aria-hidden="true"></span>
-              <span class="stick-axis vertical" aria-hidden="true"></span>
-              <span class="stick-label stick-up" aria-hidden="true">跳</span>
-              <span class="stick-label stick-left" aria-hidden="true">◀</span>
-              <span class="stick-label stick-right" aria-hidden="true">▶</span>
-              <span class="stick-knob" data-joystick-knob aria-hidden="true"></span>
+          <div class="player-controls player-controls-p1">
+            <div class="touch-dpad">
+              <div class="touch-stick" data-joystick data-player="0" role="group" aria-label="P1 移动摇杆">
+                <span class="stick-axis horizontal" aria-hidden="true"></span>
+                <span class="stick-axis vertical" aria-hidden="true"></span>
+                <span class="stick-label stick-up" aria-hidden="true">跳</span>
+                <span class="stick-label stick-left" aria-hidden="true">◀</span>
+                <span class="stick-label stick-right" aria-hidden="true">▶</span>
+                <span class="stick-knob" data-joystick-knob aria-hidden="true"></span>
+              </div>
+            </div>
+            <div class="touch-actions">
+              <button class="touch-block" data-touch="block" data-touch-player="0" type="button" aria-label="P1 防御">盾</button>
+              <button class="touch-light" data-touch="light" data-touch-player="0" type="button" aria-label="P1 轻击">轻</button>
+              <button class="touch-heavy" data-touch="heavy" data-touch-player="0" type="button" aria-label="P1 重击">重</button>
+              <button class="touch-special" data-touch="special" data-touch-player="0" type="button" aria-label="P1 必杀">必杀</button>
             </div>
           </div>
-          <div class="touch-actions">
-            <button class="touch-block" data-touch="block" type="button" aria-label="防御">盾</button>
-            <button class="touch-light" data-touch="light" type="button">轻</button>
-            <button class="touch-heavy" data-touch="heavy" type="button">重</button>
-            <button class="touch-special" data-touch="special" type="button">必杀</button>
+          <div class="player-controls player-controls-p2" aria-label="P2 触屏控制">
+            <div class="touch-actions">
+              <button class="touch-block" data-touch="block" data-touch-player="1" type="button" aria-label="P2 防御">盾</button>
+              <button class="touch-light" data-touch="light" data-touch-player="1" type="button" aria-label="P2 轻击">轻</button>
+              <button class="touch-heavy" data-touch="heavy" data-touch-player="1" type="button" aria-label="P2 重击">重</button>
+              <button class="touch-special" data-touch="special" data-touch-player="1" type="button" aria-label="P2 必杀">必杀</button>
+            </div>
+            <div class="touch-dpad">
+              <div class="touch-stick p2-stick" data-joystick data-player="1" role="group" aria-label="P2 移动摇杆">
+                <span class="stick-axis horizontal" aria-hidden="true"></span>
+                <span class="stick-axis vertical" aria-hidden="true"></span>
+                <span class="stick-label stick-up" aria-hidden="true">跳</span>
+                <span class="stick-label stick-left" aria-hidden="true">◀</span>
+                <span class="stick-label stick-right" aria-hidden="true">▶</span>
+                <span class="stick-knob" data-joystick-knob aria-hidden="true"></span>
+              </div>
+            </div>
           </div>
         </div>
         <button id="btn-pause" class="in-game-pause" type="button" aria-label="暂停">Ⅱ</button>
