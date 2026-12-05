@@ -1,16 +1,16 @@
-const CACHE_NAME = "class-break-clash-v1.0.6";
+const CACHE_NAME = "class-break-clash-v1.0.7";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css",
+  "./styles.css?v=1.0.7",
   "./manifest.webmanifest",
   "./assets/icon.svg",
   "./config.js",
-  "./src/game.js?v=1.0.6",
-  "./src/engine.js?v=1.0.6",
-  "./src/characters.js?v=1.0.6",
-  "./src/network.js?v=1.0.6",
-  "./src/sprites.js?v=1.0.6"
+  "./src/game.js?v=1.0.7",
+  "./src/engine.js?v=1.0.7",
+  "./src/characters.js?v=1.0.7",
+  "./src/network.js?v=1.0.7",
+  "./src/sprites.js?v=1.0.7"
 ];
 
 self.addEventListener("install", (event) => {

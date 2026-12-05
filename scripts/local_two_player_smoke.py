@@ -30,6 +30,11 @@ def main() -> None:
         "mobile": True,
     })
     client.call("Emulation.setTouchEmulationEnabled", {"enabled": True, "maxTouchPoints": 5})
+    client.call("Emulation.setUserAgentOverride", {
+        "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) "
+                     "AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 "
+                     "MicroMessenger/8.0.55(0x1800372c) NetType/WIFI Language/zh_CN"
+    })
     client.call("Page.navigate", {"url": "http://127.0.0.1:8000/?debug=1"})
     time.sleep(0.9)
     evaluate(client, "localStorage.setItem('class-break-clash:tutorial-seen', 'true')")

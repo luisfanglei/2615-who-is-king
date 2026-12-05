@@ -1,5 +1,5 @@
-import { STAGE_CONFIG } from "./characters.js?v=1.0.6";
-import { drawBackdrop, drawBoss, drawStudent } from "./sprites.js?v=1.0.6";
+import { STAGE_CONFIG } from "./characters.js?v=1.0.7";
+import { drawBackdrop, drawBoss, drawStudent } from "./sprites.js?v=1.0.7";
 
 const VIEW_WIDTH = 640;
 const VIEW_HEIGHT = 360;
