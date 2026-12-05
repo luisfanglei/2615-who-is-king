@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#10152b">
+  <meta name="description" content="2615谁做王？是一款校园题材像素横版格斗游戏，支持手机、电脑、Boss 闯关、训练营和联机对战。">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="2615谁做王？">
+  <title>2615谁做王？ · Class Break Clash</title>
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+  <main id="app">
+    <section id="screen-title" class="screen active">
+      <div class="title-sky" aria-hidden="true">
+        <div class="cloud cloud-a"></div>
+        <div class="cloud cloud-b"></div>
+        <div class="sun"></div>
+      </div>
+      <div class="title-scanlines" aria-hidden="true"></div>
+      <div class="title-content">
+        <div class="eyebrow">AFTER CLASS · 班级格斗社</div>
+        <h1 class="game-logo">
+          <span class="logo-small">CLASS 2615 · AFTER SCHOOL</span>
+          <span class="logo-main">2615谁做王？</span>
+          <span class="logo-shadow">2615谁做王？</span>
+        </h1>
+        <p class="title-copy">铃响之前，决定今天谁站 C 位。</p>
+        <button id="btn-start" class="pixel-button primary huge" type="button">
+          <span class="button-icon">▶</span>
+          开始游戏
+        </button>
+        <div class="title-actions">
+          <button class="text-button" data-tutorial="1" type="button">新手训练</button>
+          <button class="text-button" data-open="help" type="button">操作说明</button>
+          <button class="text-button" data-open="settings" type="button">声音设置</button>
+        </div>
+        <div class="version-tag">OFFICIAL RELEASE · v1.0</div>
+      </div>
+      <div class="title-fighters" aria-hidden="true">
+        <canvas id="title-canvas" width="640" height="250"></canvas>
+      </div>
+    </section>
+
+    <section id="screen-menu" class="screen menu-screen">
+      <header class="screen-header">
+        <button class="icon-button back-button" data-nav="title" type="button" aria-label="返回标题">←</button>
+        <div>
+          <p class="screen-kicker">SELECT MODE</p>
+          <h2>今天怎么打？</h2>
+        </div>
+        <div class="student-tag"><span class="status-dot"></span> 放学后</div>
+      </header>
+      <button id="btn-tutorial-quick" class="tutorial-ribbon" data-tutorial="1" type="button">
+        <span class="tutorial-ribbon-icon">?</span>
+        <span><b>第一次来？先上新手训练</b><small>七步学会键位、移动、防御、轻重击和必杀</small></span>
+        <em>开始训练 →</em>
+      </button>
+      <div class="menu-grid">
+        <button class="mode-card mode-boss" data-mode="boss" type="button">
+          <span class="mode-number">01</span>
+          <span class="mode-art boss-art" aria-hidden="true">
+            <span class="boss-hair"></span><span class="boss-face"></span><span class="boss-eye"></span>
+          </span>
+          <span class="mode-copy">
+            <small>STORY / BOSS RUSH</small>
+            <strong>课间闯关</strong>
+            <em>三场校园 Boss 战，解锁下一间教室。</em>
+          </span>
+          <span class="mode-go">进入 →</span>
+        </button>
+        <button class="mode-card mode-versus" data-mode="versus" type="button">
+          <span class="mode-number">02</span>
+          <span class="mode-art versus-art" aria-hidden="true">
+            <span class="vs-pixel">VS</span>
+          </span>
+          <span class="mode-copy">
+            <small>PLAYER / PLAYER</small>
+            <strong>玩家对战</strong>
+            <em>挑战 AI、双人同屏，或创建房间联机。</em>
+          </span>
+          <span class="mode-go">进入 →</span>
+        </button>
+        <button class="mode-card mode-roster" data-mode="roster" type="button">
+          <span class="mode-number">03</span>
+          <span class="mode-art roster-art" aria-hidden="true">
+            <span class="binder"></span><span class="paper"></span><span class="pencil"></span>
+          </span>
+          <span class="mode-copy">
+            <small>ROSTER / DATA</small>
+            <strong>角色档案</strong>
+            <em>查看打法定位、技能和角色模板。</em>
+          </span>
+          <span class="mode-go">查看 →</span>
+        </button>
+        <button class="mode-card mode-training" data-mode="training" type="button">
+          <span class="mode-number">04</span>
+          <span class="mode-art training-art" aria-hidden="true">
+            <span class="dummy-head"></span><span class="dummy-body"></span><span class="dummy-target"></span>
+          </span>
+          <span class="mode-copy">
+            <small>TRAINING / PRACTICE</small>
+            <strong>训练营</strong>
+            <em>木偶不会移动或倒下，必杀能量始终是满的。</em>
+          </span>
+          <span class="mode-go">练习 →</span>
+        </button>
+      </div>
+      <footer class="menu-footer">
+        <span>键盘：A D 移动 · W 跳 · S 防御 · J 轻击 · K 重击 · L 必杀</span>
+        <button class="text-button" data-open="help" type="button">完整按键</button>
+      </footer>
+    </section>
+
+    <section id="screen-characters" class="screen character-screen">
+      <header class="screen-header">
+        <button class="icon-button back-button" type="button" aria-label="返回" data-character-back>←</button>
+        <div>
+          <p class="screen-kicker" id="character-kicker">CHOOSE YOUR STUDENT</p>
+          <h2 id="character-title">选择出战角色</h2>
+        </div>
+        <div class="step-mark"><b>1</b><span>/ 2</span></div>
+      </header>
+      <div class="character-layout">
+        <div id="character-grid" class="character-grid" role="listbox" aria-label="角色列表"></div>
+        <aside class="character-detail" aria-live="polite">
+          <div class="character-hero">
+            <span class="detail-label">SELECTED STUDENT</span>
+            <canvas id="detail-preview" width="220" height="220"></canvas>
+            <div class="detail-name-row">
+              <h3 id="detail-name">小潘</h3>
+              <span id="detail-archetype" class="archetype-tag">均衡型</span>
+            </div>
+          </div>
+          <p id="detail-quote" class="detail-quote"></p>
+          <div class="stat-panel">
+            <div class="stat-row"><span>速度</span><div class="stat-track"><i id="stat-speed"></i></div></div>
+            <div class="stat-row"><span>力量</span><div class="stat-track"><i id="stat-power"></i></div></div>
+            <div class="stat-row"><span>体力</span><div class="stat-track"><i id="stat-stamina"></i></div></div>
+          </div>
+          <div class="move-panel">
+            <span class="detail-label">专属必杀</span>
+            <h4 id="detail-special-name"></h4>
+            <p id="detail-special-copy"></p>
+            <span id="detail-special-input" class="keycap"></span>
+          </div>
+          <button id="btn-character-confirm" class="pixel-button primary wide" type="button">就选 TA</button>
+        </aside>
+      </div>
+    </section>
+
+    <section id="screen-boss-map" class="screen boss-map-screen">
+      <header class="screen-header">
+        <button class="icon-button back-button" data-nav="menu" type="button" aria-label="返回">←</button>
+        <div>
+          <p class="screen-kicker">AFTER-SCHOOL TOUR</p>
+          <h2>课间闯关地图</h2>
+        </div>
+        <div class="map-progress"><span>通关</span><b id="boss-progress">0 / 4</b></div>
+      </header>
+      <div class="school-map">
+        <div class="map-grid" aria-hidden="true"></div>
+        <div class="map-route" aria-hidden="true"></div>
+        <article class="boss-node node-1 unlocked" data-stage="math">
+          <span class="node-pin">01</span>
+          <div class="node-scene math-scene" aria-hidden="true">
+            <span class="math-board"></span><span class="math-formula"></span><span class="math-desk"></span>
+          </div>
+          <div class="node-copy">
+            <small>数学教室 · 第一关</small>
+            <h3>磊帝</h3>
+            <p>数学老师拿起三角尺，开始最后一轮随堂测验。</p>
+            <span class="node-diff">难度 ★☆☆</span>
+          </div>
+          <button class="pixel-button compact fight-boss" data-stage="math" type="button">开打</button>
+        </article>
+        <article class="boss-node node-2 locked" data-stage="english">
+          <span class="node-pin">02</span>
+          <div class="node-scene english-scene" aria-hidden="true">
+            <span class="english-board"></span><span class="english-wave"></span><span class="english-book"></span>
+          </div>
+          <div class="node-copy">
+            <small>英语教室 · 双阶段</small>
+            <h3>小亿 → 小虞</h3>
+            <p>先过听力关。小亿倒下后，语文老师小虞接替上场。</p>
+            <span class="node-diff">难度 ★★☆</span>
+          </div>
+          <button class="pixel-button compact fight-boss" data-stage="english" type="button">开打</button>
+        </article>
+        <article class="boss-node node-3 locked" data-stage="history">
+          <span class="node-pin">03</span>
+          <div class="node-scene history-scene" aria-hidden="true">
+            <span class="history-map"></span><span class="history-clock"></span><span class="history-scroll"></span>
+          </div>
+          <div class="node-copy">
+            <small>历史教室 · 第三关</small>
+            <h3>小南</h3>
+            <p>历史老师操纵时间，被你打过的招式都会重演。</p>
+            <span class="node-diff">难度 ★★★</span>
+          </div>
+          <button class="pixel-button compact fight-boss" data-stage="history" type="button">开打</button>
+        </article>
+        <article class="boss-node node-4 locked" data-stage="director">
+          <span class="node-pin">04</span>
+          <div class="node-scene office-scene" aria-hidden="true">
+            <span class="office-door"></span><span class="office-stamp"></span><span class="office-chair"></span>
+          </div>
+          <div class="node-copy">
+            <small>政教处 · 最终 Boss</small>
+            <h3>小李</h3>
+            <p>政教处主任亲自下场。写不完检查，就别想放学。</p>
+            <span class="node-diff">难度 ★★★★</span>
+          </div>
+          <button class="pixel-button compact fight-boss" data-stage="director" type="button">开打</button>
+        </article>
+        <div class="map-character">
+          <canvas id="map-player-preview" width="140" height="160"></canvas>
+          <span id="map-player-name">小潘</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-play-menu" class="screen play-menu-screen">
+      <header class="screen-header">
+        <button class="icon-button back-button" type="button" data-vs-back aria-label="返回">←</button>
+        <div>
+          <p class="screen-kicker">AFTER-SCHOOL ARENA</p>
+          <h2>选择对战方式</h2>
+        </div>
+        <div class="step-mark"><b>2</b><span>/ 2</span></div>
+      </header>
+      <div class="play-options">
+        <button class="play-option" data-play="ai" type="button">
+          <span class="play-icon">CPU</span>
+          <span><strong>挑战 AI</strong><em>三种难度，适合熟悉连招。</em></span>
+          <b>→</b>
+        </button>
+        <button class="play-option" data-play="local" type="button">
+          <span class="play-icon">P2</span>
+          <span><strong>双人同屏</strong><em>一台电脑，两套键盘。</em></span>
+          <b>→</b>
+        </button>
+        <button class="play-option" data-play="online" type="button">
+          <span class="play-icon">NET</span>
+          <span><strong>联机房间</strong><em>房间号开战，需要运行本地房间服务。</em></span>
+          <b>→</b>
+        </button>
+      </div>
+      <div class="difficulty-row" id="ai-difficulty">
+        <span>AI 难度</span>
+        <button class="chip active" data-ai="easy" type="button">轻松</button>
+        <button class="chip" data-ai="normal" type="button">认真</button>
+        <button class="chip" data-ai="hard" type="button">卷王</button>
+      </div>
+      <div class="selected-fighter-strip">
+        <canvas id="play-preview" width="98" height="128"></canvas>
+        <div><small>你的角色</small><strong id="play-player-name">小潘</strong></div>
+        <p id="play-mode-hint">单局 60 秒，三局两胜。能量满后按 L 释放专属必杀。</p>
+      </div>
+    </section>
+
+    <section id="screen-online" class="screen online-screen">
+      <header class="screen-header">
+        <button class="icon-button back-button" type="button" data-nav="play-menu" aria-label="返回">←</button>
+        <div>
+          <p class="screen-kicker">NETWORK LOBBY</p>
+          <h2>联机房间</h2>
+        </div>
+        <div id="online-status" class="online-status offline"><span></span>未连接</div>
+      </header>
+      <div class="online-layout">
+        <section class="lobby-card">
+          <label class="field-label" for="player-name">你的昵称</label>
+          <input id="player-name" class="pixel-input" maxlength="10" value="神秘同学" autocomplete="off">
+          <div class="room-time-row">
+            <span>回合时间</span>
+            <div class="room-time-options" role="group" aria-label="联机回合时间">
+              <button class="chip" data-match-time="60" type="button">60 秒</button>
+              <button class="chip active" data-match-time="90" type="button">90 秒</button>
+              <button class="chip" data-match-time="120" type="button">120 秒</button>
+            </div>
+            <small id="room-time-owner">房主设置，双方同步</small>
+          </div>
+          <div class="lobby-actions">
+            <button id="btn-create-room" class="pixel-button primary" type="button" disabled>创建房间</button>
+            <span class="or-line">或</span>
+            <div class="join-row">
+              <input id="room-code" class="pixel-input code-input" maxlength="4" inputmode="numeric" placeholder="房间号" autocomplete="off">
+              <button id="btn-join-room" class="pixel-button" type="button" disabled>加入</button>
+            </div>
+          </div>
+          <p id="online-message" class="online-message">创建房间后，把四位房间号发给朋友。</p>
+        </section>
+        <section class="lobby-ticket">
+          <span class="ticket-top">AFTER SCHOOL PASS</span>
+          <div class="ticket-hole"></div>
+          <div class="ticket-body">
+            <small>房间号</small>
+            <strong id="active-room-code">----</strong>
+            <span id="lobby-role">等待创建</span>
+          </div>
+          <div class="ticket-player">
+            <canvas id="online-preview" width="78" height="100"></canvas>
+            <span id="online-player-label">小潘</span>
+          </div>
+          <p>准备后，房主会自动开始对战。</p>
+          <button id="btn-ready" class="pixel-button primary wide" type="button" disabled>准备开打</button>
+        </section>
+      </div>
+      <p class="server-note">联机版使用 <code>server.py</code> 建立房间。双击运行服务后，用同一局域网地址让朋友加入。</p>
+    </section>
+
+    <section id="screen-game" class="screen game-screen">
+      <div class="game-shell">
+        <canvas id="game-canvas" width="640" height="360" aria-label="横版格斗游戏画面"></canvas>
+        <div class="portrait-hint" aria-hidden="true">↻ 横屏游玩视野更完整</div>
+        <div class="touch-controls" id="touch-controls" role="group" aria-label="触屏操作按钮">
+          <div class="touch-dpad">
+            <div class="touch-stick" data-joystick role="group" aria-label="移动摇杆，左右移动，向上推跳跃">
+              <span class="stick-axis horizontal" aria-hidden="true"></span>
+              <span class="stick-axis vertical" aria-hidden="true"></span>
+              <span class="stick-label stick-up" aria-hidden="true">跳</span>
+              <span class="stick-label stick-left" aria-hidden="true">◀</span>
+              <span class="stick-label stick-right" aria-hidden="true">▶</span>
+              <span class="stick-knob" data-joystick-knob aria-hidden="true"></span>
+            </div>
+          </div>
+          <div class="touch-actions">
+            <button class="touch-block" data-touch="block" type="button" aria-label="防御">盾</button>
+            <button class="touch-light" data-touch="light" type="button">轻</button>
+            <button class="touch-heavy" data-touch="heavy" type="button">重</button>
+            <button class="touch-special" data-touch="special" type="button">必杀</button>
+          </div>
+        </div>
+        <button id="btn-pause" class="in-game-pause" type="button" aria-label="暂停">Ⅱ</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="modal-root" class="modal-root" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status"></div>
+
+  <template id="character-card-template">
+    <button class="character-card" role="option" type="button">
+      <span class="character-index"></span>
+      <canvas width="150" height="180"></canvas>
+      <span class="character-card-info">
+        <strong></strong>
+        <small></small>
+      </span>
+      <span class="character-check">✓</span>
+    </button>
+  </template>
+
+  <script src="./config.js"></script>
+  <script type="module" src="./src/game.js"></script>
+</body>
+</html>

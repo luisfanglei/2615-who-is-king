@@ -1,0 +1,20 @@
+{
+  "name": "2615谁做王？",
+  "short_name": "2615谁做王？",
+  "description": "校园像素横版格斗游戏，支持手机、电脑、Boss 闯关、训练营和联机对战。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape-primary",
+  "background_color": "#10152b",
+  "theme_color": "#10152b",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
