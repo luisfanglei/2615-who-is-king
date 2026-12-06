@@ -1,5 +1,5 @@
-import { STAGE_CONFIG } from "./characters.js?v=1.0.7";
-import { drawBackdrop, drawBoss, drawStudent } from "./sprites.js?v=1.0.7";
+import { STAGE_CONFIG } from "./characters.js?v=1.0.8";
+import { drawBackdrop, drawBoss, drawStudent } from "./sprites.js?v=1.0.8";
 
 const VIEW_WIDTH = 640;
 const VIEW_HEIGHT = 360;
@@ -847,7 +847,9 @@ export class GameEngine {
       fighter.poisonTick -= dt;
       if (fighter.poisonTick <= 0) {
         fighter.poisonTick = fighter.poisonInterval;
-        const poisonMitigation = fighter.damageReductionTimer > 0 ? 1 - fighter.damageReduction : 1;
+        const poisonMitigation =
+          (fighter.damageReductionTimer > 0 ? 1 - fighter.damageReduction : 1) *
+          (fighter.rageTimer > 0 ? 1 - (fighter.character.rageDamageReduction || 0) : 1);
         fighter.health = Math.max(0, fighter.health - fighter.poisonDamage * poisonMitigation);
         if (fighter.health <= 0) {
           const source = this.fighters[fighter.poisonSource] || this.fighters[1 - fighter.slot];
@@ -1235,7 +1237,8 @@ export class GameEngine {
           gravity: 0,
           stun: attack.kind === "heavy" ? 0.28 : 0.17,
           wet: projectileProfile.wet || 0,
-          freeze: projectileProfile.freeze || 0
+          freeze: projectileProfile.freeze || 0,
+          slow: projectileProfile.slow || 0
         });
         if (projectileProfile.kind === "bubble" || projectileProfile.kind === "bigbubble") {
           const burstCount = projectileProfile.kind === "bigbubble" ? 8 : 5;
@@ -1406,9 +1409,9 @@ export class GameEngine {
         this.spawnProjectile(fighter, {
           x: fighter.x + fighter.facing * 24,
           y: GROUND_Y - 18,
-          vx: fighter.facing * 112,
+          vx: fighter.facing * 145,
           vy: 0,
-          damage: 18,
+          damage: 20,
           guardDamage: 34,
           kind: "penguin",
           width: 36,
@@ -1432,10 +1435,10 @@ export class GameEngine {
           this.spawnProjectile(fighter, {
             x: fighter.x + fighter.facing * 30,
             y: GROUND_Y - 37,
-            vx: fighter.facing * (118 + i * 13),
+            vx: fighter.facing * [126, 148, 205][i],
             vy: 0,
-            damage: i === 2 ? 12 : 8,
-            guardDamage: i === 2 ? 26 : 13,
+            damage: i === 2 ? 15 : i === 1 ? 9 : 8,
+            guardDamage: i === 2 ? 29 : 14,
             kind: "laugh",
             width: 28 + i * 9,
             height: 24 + i * 8,
@@ -1631,6 +1634,45 @@ export class GameEngine {
       return;
     }
 
+    if (type === "basscannon") {
+      if (fighter.specialStep === 0 && t >= 0.34) {
+        fighter.specialStep = 1;
+        if (fighter.attack) fighter.attack.projectileOnly = true;
+        this.spawnProjectile(fighter, {
+          x: fighter.x + fighter.facing * 42,
+          y: GROUND_Y - 25,
+          vx: fighter.facing * 142,
+          vy: 0,
+          damage: 16,
+          guardDamage: 34,
+          kind: "basswave",
+          width: 66,
+          height: 48,
+          ttl: 2.45,
+          gravity: 0,
+          stun: 0.48,
+          slow: 2
+        });
+        for (let i = 0; i < 14; i += 1) {
+          this.particles.push({
+            x: fighter.x + fighter.facing * random(20, 55),
+            y: fighter.y - random(18, 72),
+            vx: fighter.facing * random(35, 145),
+            vy: random(-44, 28),
+            life: random(0.28, 0.55),
+            maxLife: 0.55,
+            size: random(2, 5),
+            color: i % 3 === 0 ? "#d5dbe6" : "#858e9e",
+            gravity: 42
+          });
+        }
+        this.addFloater("低音炮", fighter.x + fighter.facing * 46, fighter.y - 88, "#dce2ed", 16);
+        this.shake = Math.max(this.shake, 6);
+        this.callbacks.onSound?.("wave");
+      }
+      return;
+    }
+
     if (type === "rosefield") {
       if (fighter.specialStep === 0 && t >= 0.48) {
         fighter.specialStep = 1;
@@ -1741,6 +1783,7 @@ export class GameEngine {
       charm: options.charm || 0,
       poison: options.poison || null,
       freeze: options.freeze || 0,
+      slow: options.slow || 0,
       wet: options.wet || 0,
       dead: false,
       age: 0
@@ -1774,6 +1817,9 @@ export class GameEngine {
     if (defender.damageReductionTimer > 0) {
       absoluteDamage *= Math.max(0.1, 1 - defender.damageReduction);
     }
+    if (defender.rageTimer > 0) {
+      absoluteDamage *= Math.max(0.1, 1 - (defender.character.rageDamageReduction || 0));
+    }
 
     if (blocked) {
       defender.health = Math.max(0, defender.health - absoluteDamage * 0.12);
@@ -1794,6 +1840,7 @@ export class GameEngine {
         this.breakGuard(defender);
       }
       this.applyFreeze(attacker, defender, attack, 0.42);
+      this.applySlow(attacker, defender, attack, 0.35);
       if (defender.health <= 0) this.knockOut(defender, attacker);
       return;
     }
@@ -1837,6 +1884,7 @@ export class GameEngine {
       this.addFloater("霸体！", defender.x, defender.y - 84, "#ffd26f", 12);
       this.hitStop = 0.035;
       this.applyFreeze(attacker, defender, attack, 0.68);
+      this.applySlow(attacker, defender, attack, 0.65);
       if (defender.health <= 0) this.knockOut(defender, attacker);
       return;
     }
@@ -1909,7 +1957,27 @@ export class GameEngine {
     this.hitStop = attack.kind === "special" ? 0.095 : attack.kind === "heavy" ? 0.075 : 0.04;
     this.callbacks.onSound?.(attack.kind === "heavy" ? "heavyHit" : "hit");
     this.applyFreeze(attacker, defender, attack, 1);
+    this.applySlow(attacker, defender, attack, 1);
     if (defender.health <= 0) this.knockOut(defender, attacker);
+  }
+
+  applySlow(attacker, defender, attack, multiplier = 1) {
+    if (defender.state === "ko") return;
+    const passiveDuration = attacker.character.slowOnNormal?.[attack.kind] || 0;
+    const requestedDuration = attack.slow ?? passiveDuration;
+    if (requestedDuration <= 0) return;
+
+    const duration = Math.min(
+      2.2,
+      requestedDuration * multiplier * (defender.isBoss ? 0.7 : 1)
+    );
+    const wasSlowed = defender.slowTimer > 0;
+    defender.slowTimer = Math.max(defender.slowTimer, duration);
+    defender.slowMaxTimer = Math.max(defender.slowMaxTimer || 0, duration);
+    defender.slowFactor = Math.min(defender.slowFactor || 1, defender.isBoss ? 0.68 : 0.72);
+    if (!wasSlowed) {
+      this.addFloater("低音减速", defender.x, defender.y - 106, "#c8d5e8", 10);
+    }
   }
 
   applyFreeze(attacker, defender, attack, multiplier = 1) {
@@ -2108,7 +2176,8 @@ export class GameEngine {
           launch: projectile.damage > 16 ? 95 : 0,
           charm: projectile.charm || 0,
           poison: projectile.poison || null,
-          freeze: projectile.freeze || 0
+          freeze: projectile.freeze || 0,
+          slow: projectile.slow || 0
         }, "projectile");
         if (["bubble", "bigbubble", "water"].includes(projectile.kind)) {
           this.spawnHitSparks(
@@ -2659,6 +2728,7 @@ export class GameEngine {
     this.drawRoseField(ctx);
     this.drawFighters(ctx);
     this.drawParticles(ctx);
+    this.drawWeather(ctx);
     ctx.restore();
 
     this.drawHUD(ctx);
@@ -2701,6 +2771,36 @@ export class GameEngine {
     ctx.font = "700 7px ui-monospace, monospace";
     ctx.textAlign = "center";
     ctx.fillText(this.stage.subtitle, VIEW_WIDTH / 2, 351);
+    ctx.restore();
+  }
+
+  drawWeather(ctx) {
+    if (!this.fighters.some((fighter) => fighter.character.id === "xiaoyi")) return;
+    ctx.save();
+    ctx.fillStyle = "rgba(75, 92, 116, 0.08)";
+    ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+    ctx.strokeStyle = "rgba(208, 231, 242, 0.42)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 54; i += 1) {
+      const speed = 235 + (i % 6) * 24;
+      const x = ((i * 53 + this.now * 44) % (VIEW_WIDTH + 90)) - 45;
+      const y = (i * 31 + this.now * speed) % VIEW_HEIGHT;
+      const length = 8 + (i % 4) * 3;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(x), Math.round(y));
+      ctx.lineTo(Math.round(x - 4), Math.round(y + length));
+      ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(207, 232, 243, 0.45)";
+    for (let i = 0; i < 9; i += 1) {
+      const phase = (this.now * 1.6 + i * 0.27) % 1;
+      if (phase > 0.26) continue;
+      const x = 40 + i * 69;
+      const spread = Math.round(phase * 32);
+      ctx.fillRect(x - spread, GROUND_Y - 2, 3, 2);
+      ctx.fillRect(x + spread, GROUND_Y - 2, 3, 2);
+      ctx.fillRect(x - 1, GROUND_Y - 5 - spread * 0.22, 2, 3);
+    }
     ctx.restore();
   }
 
@@ -2997,6 +3097,61 @@ export class GameEngine {
         ctx.beginPath();
         ctx.arc(4, 0, projectile.width / 2 - 4 + agePulse, -1.1, 1.1);
         ctx.stroke();
+      } else if (projectile.kind === "soundnote") {
+        const pulse = Math.sin(projectile.age * 20) * 2;
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = "#d8dee9";
+        ctx.fillRect(-projectile.width, -3, projectile.width, 6);
+        ctx.globalAlpha = 0.92;
+        ctx.strokeStyle = "#aeb7c6";
+        ctx.lineWidth = 3;
+        for (let ring = 0; ring < 2; ring += 1) {
+          ctx.beginPath();
+          ctx.arc(0, 0, 8 + ring * 5 + pulse, -1.1, 1.1);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#eef2f8";
+        ctx.fillRect(6, -8, 3, 12);
+        ctx.fillRect(9, -8, 7, 3);
+      } else if (projectile.kind === "bassorb") {
+        const pulse = 1 + Math.sin(projectile.age * 16) * 0.08;
+        ctx.scale(pulse, pulse);
+        ctx.globalAlpha = 0.2;
+        ctx.fillStyle = "#c9d2df";
+        ctx.fillRect(-22, -20, 44, 40);
+        ctx.globalAlpha = 0.95;
+        ctx.fillStyle = "#303643";
+        ctx.fillRect(-13, -13, 26, 26);
+        ctx.fillRect(-10, -16, 20, 32);
+        ctx.fillStyle = "#727b8b";
+        ctx.fillRect(-10, -11, 20, 22);
+        ctx.fillStyle = "#cbd4e1";
+        ctx.fillRect(-6, -7, 12, 4);
+        ctx.fillRect(-4, 2, 8, 3);
+        ctx.strokeStyle = "#b9c3d2";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 19, -1, 1);
+        ctx.stroke();
+      } else if (projectile.kind === "basswave") {
+        const pulse = Math.sin(projectile.age * 14) * 3;
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = "#c7cfdb";
+        ctx.fillRect(-projectile.width * 0.65, -projectile.height * 0.5, projectile.width * 1.3, projectile.height);
+        ctx.globalAlpha = 0.9;
+        for (let ring = 0; ring < 3; ring += 1) {
+          ctx.strokeStyle = ring === 0 ? "#eef2f8" : ring === 1 ? "#abb5c5" : "#626b7b";
+          ctx.lineWidth = 4 - ring;
+          ctx.beginPath();
+          ctx.arc(-15, 0, 18 + ring * 9 + pulse, -0.9, 0.9);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#353b48";
+        ctx.fillRect(-27, 15, 58, 5);
+        ctx.fillStyle = "#dce3ed";
+        ctx.font = "900 10px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("低", -10, 4);
       } else if (projectile.kind === "bubble" || projectile.kind === "bigbubble") {
         const large = projectile.kind === "bigbubble";
         const wobble = Math.sin(projectile.age * (large ? 11 : 18)) * (large ? 2 : 1);
@@ -3446,7 +3601,7 @@ export class GameEngine {
     }
     if (fighter.rageTimer > 0) {
       effects.push({
-        label: "燃烧",
+        label: fighter.character.rageDamageReduction ? "燃烧·减伤" : "燃烧",
         timer: fighter.rageTimer,
         max: fighter.rageMaxTimer || 4,
         color: "#ff8a3d"

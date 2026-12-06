@@ -87,6 +87,8 @@ function drawLegs(ctx, char, state, walkFrame, facing) {
                     ? "#f8f5ea"
                     : char.id === "xiaowang"
                       ? "#dffcff"
+                    : char.id === "xiaoyi"
+                      ? "#5b6170"
                     : "#f2eee7";
   const baseY = jumping ? -5 : crouch ? 3 : 0;
 
@@ -218,6 +220,14 @@ function drawTorso(ctx, char, state, facing, stateTimer = 0, vy = 0) {
     block(ctx, 8, torsoY + 13, 4, 6, "#eefeff");
     block(ctx, 9, torsoY + 14, 2, 3, "#65cbe7");
   }
+  if (char.id === "xiaoyi") {
+    block(ctx, -5, torsoY + 3, 10, 3, "#eef1f4");
+    block(ctx, -2, torsoY + 5, 4, 11, "#20232d");
+    block(ctx, -9, torsoY + 20, 18, 2, "#858b98");
+    block(ctx, 7, torsoY + 11, 7, 10, "#343943");
+    block(ctx, 9, torsoY + 14, 3, 4, "#aeb8c7");
+    block(ctx, 6, torsoY + 21, 9, 2, "#252933");
+  }
   ctx.restore();
 }
 
@@ -346,6 +356,17 @@ function drawHead(ctx, char, state, facing, time) {
     block(ctx, 7, headY, 6, 2, "#8ee8fa");
     block(ctx, -10, headY + 17, 4, 5, hairColor);
   }
+  if (char.id === "xiaoyi") {
+    block(ctx, -11, headY + 4, 4, 18, hairColor);
+    block(ctx, 8, headY + 4, 4, 18, hairColor);
+    block(ctx, -7, headY + 1, 14, 3, hairColor);
+    block(ctx, -4, headY + 4, 9, 1, hairColor);
+    block(ctx, -10, headY - 2, 20, 3, "#4c5361");
+    block(ctx, -12, headY + 6, 4, 8, "#363b46");
+    block(ctx, 9, headY + 6, 4, 8, "#363b46");
+    block(ctx, -14, headY + 18, 2, 16, "#566070");
+    block(ctx, -12, headY + 32, 7, 2, "#8d96a6");
+  }
 }
 
 function drawArms(ctx, char, state, facing, time, stateTimer = 0) {
@@ -389,6 +410,11 @@ function drawArms(ctx, char, state, facing, time, stateTimer = 0) {
       block(ctx, 22, -51, 5, 5, "#dffcff");
       block(ctx, -12, -51, 6, 14, sleeve);
       block(ctx, -15, -42, 6, 6, fist);
+    } else if (char.id === "xiaoyi") {
+      block(ctx, 6, -46, 17, 5, sleeve);
+      block(ctx, 20, -49, 7, 9, fist);
+      block(ctx, -13, -48, 6, 14, sleeve);
+      block(ctx, -16, -38, 6, 7, fist);
     } else {
       block(ctx, 7 * facing, -56 + raise, 5, 17, sleeve);
       block(ctx, 7 * facing, -60 + raise, 8, 7, fist);
@@ -467,6 +493,20 @@ function drawXiaowangFocus(ctx, time) {
   block(ctx, 23, -51 - pulse, 3, 3, "#9cecff");
 }
 
+function drawXiaoyiSpeaker(ctx, time) {
+  const pulse = Math.sin(time * 16) * 2;
+  block(ctx, 24, -42, 15, 21, "#272b35");
+  block(ctx, 26, -40, 11, 17, "#565e6d");
+  block(ctx, 28, -37, 7, 7, "#aab4c3");
+  block(ctx, 30, -35, 3, 3, "#eef2f8");
+  block(ctx, 27, -28, 9, 3, "#363b46");
+  ctx.globalAlpha = 0.5;
+  block(ctx, 40, -39 + pulse, 5, 2, "#d7deea");
+  block(ctx, 45, -42 - pulse, 8, 2, "#aeb8c7");
+  block(ctx, 49, -36 + pulse, 7, 2, "#8d96a6");
+  ctx.globalAlpha = 1;
+}
+
 export function drawStudent(ctx, x, y, char, options = {}) {
   const {
     facing = 1,
@@ -513,6 +553,8 @@ export function drawStudent(ctx, x, y, char, options = {}) {
         ? "#baf2ef"
       : char.id === "xiaowang"
         ? "#c9f8ff"
+      : char.id === "xiaoyi"
+        ? "#c4ccd8"
       : char.id === "xiaoji" || char.id === "xiaowei"
         ? "#e3c174"
         : "#a9e5ff";
@@ -524,6 +566,8 @@ export function drawStudent(ctx, x, y, char, options = {}) {
         ? "#58b7bc"
       : char.id === "xiaowang"
         ? "#3e93b1"
+      : char.id === "xiaoyi"
+        ? "#5e6674"
       : char.id === "xiaoji" || char.id === "xiaowei"
         ? "#765433"
         : "#4cb8e7";
@@ -553,6 +597,12 @@ export function drawStudent(ctx, x, y, char, options = {}) {
       block(ctx, -3, -61, 6, 6, shieldInk);
       block(ctx, -9, -39, 18, 4, shieldMain);
     }
+    if (char.id === "xiaoyi") {
+      block(ctx, -17, -56, 34, 4, "#555d6b");
+      block(ctx, -13, -52, 26, 2, shieldInk);
+      block(ctx, -19, -49, 5, 12, "#3d434e");
+      block(ctx, 14, -49, 5, 12, "#3d434e");
+    }
     if (char.id === "xiaoxi") {
       block(ctx, -16, -54, 10, 8, "#ef75ad");
       block(ctx, 6, -54, 10, 8, "#50d2d1");
@@ -567,6 +617,9 @@ export function drawStudent(ctx, x, y, char, options = {}) {
   }
   if (char.id === "xiaowang" && state === "special") {
     drawXiaowangFocus(ctx, time);
+  }
+  if (char.id === "xiaoyi" && state === "special") {
+    drawXiaoyiSpeaker(ctx, time);
   }
   drawHead(ctx, char, state, facing, time + breathe * 0.1);
   if (flash) {

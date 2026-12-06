@@ -49,9 +49,9 @@ def main() -> None:
         confirmDisabled: document.querySelector('#btn-character-confirm')?.disabled
       })
     """)
-    expected_names = ["小潘", "小李", "小铭", "小邵", "小季", "小炜", "小琛", "小伟", "小梅", "小跃", "小擂", "小熙", "小汪"]
+    expected_names = ["小潘", "小李", "小铭", "小邵", "小季", "小炜", "小琛", "小伟", "小梅", "小跃", "小擂", "小熙", "小汪", "小毅"]
     assert roster["characters"] == expected_names, roster
-    assert len(roster["cards"]) == 13, roster
+    assert len(roster["cards"]) == 14, roster
     assert roster["cards"][0]["name"] == "小潘", roster
     assert roster["cards"][1]["name"] == "小李" and not roster["cards"][1]["empty"], roster
     assert roster["cards"][2]["name"] == "小铭" and not roster["cards"][2]["empty"], roster
@@ -137,6 +137,13 @@ def main() -> None:
     """)
     assert special["energy"] == 0, special
     assert "penguin" in special["projectiles"], special
+    penguin_stats = evaluate(client, """
+      (() => {
+        const penguin = window.__classBreak.game.projectiles.find((item) => item.kind === 'penguin');
+        return penguin ? { speed: Math.abs(penguin.vx), damage: penguin.damage } : null;
+      })()
+    """)
+    assert penguin_stats and penguin_stats["speed"] >= 140 and penguin_stats["damage"] >= 20, penguin_stats
     screenshot(client, "/tmp/class-break-xiaopan-penguin.png")
 
     wait(1)
@@ -162,6 +169,12 @@ def main() -> None:
     """)
     assert laugh["character"] == "小李", laugh
     assert "laugh" in laugh["projectiles"], laugh
+    laugh_stats = evaluate(client, """
+      window.__classBreak.game.projectiles
+        .filter((item) => item.kind === 'laugh')
+        .map((item) => ({ speed: Math.abs(item.vx), damage: item.damage }))
+    """)
+    assert any(item["speed"] >= 200 and item["damage"] >= 15 for item in laugh_stats), laugh_stats
     screenshot(client, "/tmp/class-break-xiaoli-laugh.png")
 
     wait(1.2)
@@ -580,10 +593,12 @@ def main() -> None:
       ({
         character: window.__classBreak.game.fighters[0].character.name,
         timer: window.__classBreak.game.fighters[0].rageTimer,
-        damageFactor: window.__classBreak.game.fighters[0].rageDamageFactor
+        damageFactor: window.__classBreak.game.fighters[0].rageDamageFactor,
+        reduction: window.__classBreak.game.fighters[0].character.rageDamageReduction
       })
     """)
-    assert rage["character"] == "小擂" and rage["timer"] > 3, rage
+    assert rage["character"] == "小擂" and rage["timer"] > 4.2, rage
+    assert rage["damageFactor"] >= 1.38 and rage["reduction"] >= 0.12, rage
 
     wait(0.5)
     evaluate(client, """
