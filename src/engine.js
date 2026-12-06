@@ -1,5 +1,5 @@
-import { STAGE_CONFIG } from "./characters.js?v=1.0.8";
-import { drawBackdrop, drawBoss, drawStudent } from "./sprites.js?v=1.0.8";
+import { STAGE_CONFIG } from "./characters.js?v=1.0.9";
+import { drawBackdrop, drawBoss, drawStudent } from "./sprites.js?v=1.0.9";
 
 const VIEW_WIDTH = 640;
 const VIEW_HEIGHT = 360;
@@ -275,6 +275,7 @@ export class GameEngine {
     this.projectiles = [];
     this.explosions = [];
     this.roseField = null;
+    this.doodleLeash = null;
     this.particles = [];
     this.floaters = [];
     this.shake = 0;
@@ -338,6 +339,7 @@ export class GameEngine {
     this.projectiles.length = 0;
     this.explosions.length = 0;
     this.roseField = null;
+    this.doodleLeash = null;
     this.particles.length = 0;
     this.floaters.length = 0;
     this.paused = false;
@@ -517,6 +519,7 @@ export class GameEngine {
       this.updateFighter(fighter, opponent, input, actorDt);
     }
 
+    this.updateDoodleLeash(scaledDt);
     this.separateFighters();
     this.updateProjectiles(scaledDt);
     this.updateExplosions(scaledDt);
@@ -576,25 +579,45 @@ export class GameEngine {
   getAIInput(fighter, opponent, dt) {
     const ai = fighter.ai;
     const input = blankInput();
-    if (!fighter.canAct() || fighter.isAttacking()) return input;
+    if (!fighter.canAct()) return input;
 
     const distance = Math.abs(fighter.x - opponent.x);
     const direction = opponent.x > fighter.x ? 1 : -1;
     const bossRank = this.mode === "boss" ? fighter.character.difficulty || 1 : 1;
     const difficulty = clamp(
       (this.mode === "boss"
-        ? { easy: 0.58, normal: 0.78, hard: 0.96 }[this.difficulty]
-        : { easy: 0.48, normal: 0.7, hard: 0.9 }[this.difficulty]) +
-        (bossRank - 1) * 0.025,
+        ? { easy: 0.66, normal: 0.86, hard: 0.99 }[this.difficulty]
+        : { easy: 0.56, normal: 0.78, hard: 0.96 }[this.difficulty]) +
+        (bossRank - 1) * 0.03,
       0.2,
       1
     );
     const baseReaction = clamp(
-      { easy: 0.3, normal: 0.17, hard: 0.09 }[this.difficulty] - (bossRank - 1) * 0.008,
-      0.06,
+      { easy: 0.27, normal: 0.14, hard: 0.07 }[this.difficulty] - (bossRank - 1) * 0.009,
+      0.045,
       0.36
     );
     const reaction = baseReaction + (opponent.stealthTimer > 0 ? 0.07 : 0);
+
+    if (fighter.isAttacking()) {
+      const attack = fighter.attack;
+      if (
+        attack &&
+        attack.hit &&
+        fighter.stateTimer >= (attack.cancelAt || attack.activeEnd)
+      ) {
+        const chainChance = this.mode === "boss" ? difficulty * 0.72 : difficulty * 0.54;
+        if (fighter.energy >= MAX_ENERGY && Math.random() < chainChance * 0.28) {
+          input.specialPressed = true;
+          input.special = true;
+        } else if (attack.kind === "light" && Math.random() < chainChance) {
+          const followHeavy = Math.random() < 0.62;
+          input[followHeavy ? "heavyPressed" : "lightPressed"] = true;
+          input[followHeavy ? "heavy" : "light"] = true;
+        }
+      }
+      return input;
+    }
 
     if (opponent.stealthTimer > 0) {
       ai.think -= dt;
@@ -626,7 +649,7 @@ export class GameEngine {
       return Math.sign(projectile.vx) === direction && Math.abs(projectile.x - fighter.x) < 120;
     });
     if (incoming && fighter.grounded) {
-      const defenseRoll = Math.random() < difficulty * 0.8 * dt;
+      const defenseRoll = Math.random() < difficulty * 1.4 * dt;
       if (defenseRoll) {
         if (Math.abs(incoming.x - fighter.x) < 78 && fighter.guard > 18) {
           input.block = true;
@@ -639,9 +662,33 @@ export class GameEngine {
       }
     }
 
-    if (opponent.isAttacking() && distance < 84 && Math.random() < difficulty * 1.75 * dt) {
+    if (opponent.isAttacking() && distance < 88 && Math.random() < difficulty * 2.6 * dt) {
       ai.block = reaction * random(1, 2.1);
       input.block = true;
+      return input;
+    }
+
+    if (
+      opponent.isAttacking() &&
+      !opponent.attack?.hit &&
+      opponent.stateTimer >= (opponent.attack?.activeEnd || 0) &&
+      distance < 108 &&
+      Math.random() < difficulty * 0.12
+    ) {
+      input.heavyPressed = true;
+      input.heavy = true;
+      return input;
+    }
+
+    if (
+      !opponent.grounded &&
+      opponent.y < GROUND_Y - 25 &&
+      distance < 105 &&
+      fighter.grounded &&
+      Math.random() < difficulty * 0.18
+    ) {
+      input.block = true;
+      ai.block = 0.16 + reaction * 0.5;
       return input;
     }
 
@@ -653,13 +700,13 @@ export class GameEngine {
       return input;
     }
 
-    ai.think = reaction + random(0.015, 0.11);
-    ai.aggression = clamp(difficulty + 0.08 + random(-0.05, 0.07), 0.28, 0.99);
+    ai.think = reaction + random(0.01, 0.085);
+    ai.aggression = clamp(difficulty + 0.1 + random(-0.04, 0.06), 0.32, 1);
 
     const canSpecial = fighter.energy >= MAX_ENERGY;
     const specialChance = this.mode === "boss"
-      ? clamp((fighter.character.specialChance ?? 0.36) + 0.14, 0.35, 0.64)
-      : 0.56;
+      ? clamp((fighter.character.specialChance ?? 0.36) + 0.2, 0.42, 0.72)
+      : 0.68;
     if (canSpecial && Math.random() < specialChance) {
       input.specialPressed = true;
       input.special = true;
@@ -684,12 +731,12 @@ export class GameEngine {
     if (this.mode === "boss" && fighter.isBoss) {
       const bossId = fighter.character.id;
       if ((bossId === "english" || bossId === "chinese") && distance > 145) {
-        if (fighter.energy >= 70 && Math.random() < specialChance * 0.78) {
+        if (fighter.energy >= 64 && Math.random() < specialChance * 0.82) {
           input.specialPressed = true;
           input.special = true;
           return input;
         }
-        ai.move = 0.4;
+        ai.move = 0.32;
         ai.direction = -direction;
         input.left = direction > 0;
         input.right = direction < 0;
@@ -698,7 +745,7 @@ export class GameEngine {
       if (
         (bossId === "math" || bossId === "director") &&
         distance < 128 &&
-        Math.random() < difficulty * 0.52
+        Math.random() < difficulty * 0.64
       ) {
         input.heavyPressed = true;
         input.heavy = true;
@@ -709,7 +756,7 @@ export class GameEngine {
     if (distance > 77) {
       ai.move = random(0.12, 0.32);
       ai.direction = direction;
-      if (Math.random() < ai.aggression * (0.24 + difficulty * 0.12) && distance < 126) {
+      if (Math.random() < ai.aggression * (0.3 + difficulty * 0.14) && distance < 132) {
         input.heavyPressed = true;
         input.heavy = true;
       } else {
@@ -1533,26 +1580,43 @@ export class GameEngine {
       return;
     }
 
-    if (type === "crazyclub") {
-      if (fighter.specialStep === 0 && t >= 0.2) {
+    if (type === "doodleleash") {
+      if (fighter.specialStep === 0 && t >= 0.28) {
         fighter.specialStep = 1;
-        for (let i = 0; i < 3; i += 1) {
-          this.spawnProjectile(fighter, {
-            x: fighter.x + fighter.facing * (20 + i * 5),
-            y: GROUND_Y - 18,
-            vx: fighter.facing * (125 + i * 25),
-            vy: -205 - i * 34,
-            damage: 8,
-            guardDamage: 12,
-            kind: "doodle",
-            width: 22,
-            height: 22,
-            ttl: 3.2,
-            gravity: 420,
-            stun: 0.16
-          });
-          this.addFloater("crazy club!", fighter.x + fighter.facing * 32, fighter.y - 82 - i * 6, "#67e5e1", 11);
+        if (fighter.attack) fighter.attack.projectileOnly = true;
+        const target = this.fighters[1 - fighter.slot];
+        const distance = Math.abs(target.x - fighter.x);
+        if (distance > 360 || target.state === "ko" || target.invulnerable > 0) {
+          this.addFloater("牵空了！", fighter.x + fighter.facing * 34, fighter.y - 86, "#a6edf0", 13);
+          this.callbacks.onSound?.("block");
+          return;
         }
+
+        const direction = Math.sign(target.x - fighter.x) || fighter.facing;
+        const blocked = target.state === "guard" &&
+          target.grounded &&
+          (fighter.x - target.x) * target.facing > 0;
+        this.doodleLeash = {
+          owner: fighter.slot,
+          target: target.slot,
+          direction,
+          blocked,
+          phase: "pull",
+          timer: 0,
+          pullTime: blocked ? 0.24 : 0.48,
+          pushTime: blocked ? 0.13 : 0.38,
+          finished: false
+        };
+        target.state = "stunned";
+        target.stateTimer = 0;
+        target.hitstun = 0.2;
+        target.attack = null;
+        target.vx = 0;
+        target.vy = 0;
+        target.y = GROUND_Y;
+        target.grounded = true;
+        this.addFloater(blocked ? "牵住了…" : "拉近！", fighter.x, fighter.y - 92, "#8cecef", 14);
+        this.spawnHitSparks(target.x, target.y - 42, "#63d9dc", 9);
         this.callbacks.onSound?.("special");
       }
       return;
@@ -1813,7 +1877,12 @@ export class GameEngine {
       return;
     }
     const blocked = isBlocking && facingAttacker;
-    let absoluteDamage = Math.max(1, attack.damage);
+    const cpuDamageMultiplier = attacker.slot === 1 && this.playType === "ai"
+      ? this.mode === "boss"
+        ? { easy: 1.1, normal: 1.18, hard: 1.26 }[this.difficulty]
+        : { easy: 1.06, normal: 1.14, hard: 1.24 }[this.difficulty]
+      : 1;
+    let absoluteDamage = Math.max(1, attack.damage * cpuDamageMultiplier);
     if (defender.damageReductionTimer > 0) {
       absoluteDamage *= Math.max(0.1, 1 - defender.damageReduction);
     }
@@ -2104,6 +2173,7 @@ export class GameEngine {
     this.projectiles.length = 0;
     this.explosions.length = 0;
     this.roseField = null;
+    this.doodleLeash = null;
     this.stage = STAGE_CONFIG[next.stageId] || this.stage;
     drawBackdrop(this.backdropCanvas.getContext("2d"), VIEW_WIDTH, VIEW_HEIGHT, this.stage, 0);
     this.phase = "bossPhase";
@@ -2269,6 +2339,74 @@ export class GameEngine {
       }
     }
     this.explosions = this.explosions.filter((explosion) => explosion.life > 0);
+  }
+
+  updateDoodleLeash(dt) {
+    const leash = this.doodleLeash;
+    if (!leash) return;
+    const owner = this.fighters[leash.owner];
+    const target = this.fighters[leash.target];
+    if (!owner || !target || owner.state === "ko" || target.state === "ko") {
+      this.doodleLeash = null;
+      return;
+    }
+
+    leash.timer += dt;
+    target.state = "stunned";
+    target.stateTimer = 0;
+    target.hitstun = 0.2;
+    target.attack = null;
+    target.vx = 0;
+    target.vy = 0;
+    target.y = GROUND_Y;
+    target.grounded = true;
+
+    if (leash.phase === "pull") {
+      const pullX = owner.x + leash.direction * 54;
+      target.x = moveTowards(target.x, pullX, 640 * dt);
+      if (leash.timer >= leash.pullTime) {
+        leash.phase = "push";
+        leash.timer = 0;
+        this.addFloater("甩远！", target.x, target.y - 94, "#b4f7f8", 13);
+        this.shake = Math.max(this.shake, 4);
+      }
+      return;
+    }
+
+    const pushX = clamp(
+      owner.x + leash.direction * 220,
+      ARENA_LEFT + 14,
+      ARENA_RIGHT - 14
+    );
+    target.x = moveTowards(target.x, pushX, 760 * dt);
+    if (leash.timer < leash.pushTime) return;
+
+    const hitX = target.x;
+    const hitY = target.y;
+    this.hitFighter(owner, target, {
+      kind: "special",
+      damage: leash.blocked ? 7 : 16,
+      guardDamage: leash.blocked ? 16 : 32,
+      stun: 0.44,
+      knockback: 0,
+      launch: 0
+    }, "doodle-leash");
+    target.vx = 0;
+    for (let i = 0; i < 12; i += 1) {
+      this.particles.push({
+        x: hitX + random(-20, 20),
+        y: hitY - random(18, 70),
+        vx: random(-90, 90),
+        vy: random(-105, -30),
+        life: random(0.25, 0.48),
+        maxLife: 0.48,
+        size: random(2, 5),
+        color: i % 2 ? "#57d7d4" : "#ef79ad",
+        gravity: 150
+      });
+    }
+    this.addFloater("crazy club!", hitX, hitY - 112, "#dffbfb", 12);
+    this.doodleLeash = null;
   }
 
   updateRoseField(dt) {
@@ -2514,6 +2652,7 @@ export class GameEngine {
     this.projectiles.length = 0;
     this.explosions.length = 0;
     this.roseField = null;
+    this.doodleLeash = null;
     this.particles.length = 0;
     this.floaters.length = 0;
     this.announcer = `ROUND ${this.round}`;
@@ -2626,6 +2765,7 @@ export class GameEngine {
       result: this.result,
       announcer: this.announcer,
       roseField: this.roseField ? { ...this.roseField } : null,
+      doodleLeash: this.doodleLeash ? { ...this.doodleLeash } : null,
       fighters: this.fighters.map((fighter) => ({
         x: fighter.x,
         y: fighter.y,
@@ -2689,6 +2829,7 @@ export class GameEngine {
     this.announcer = snapshot.announcer;
     this.result = snapshot.result;
     this.roseField = snapshot.roseField ? { ...snapshot.roseField } : null;
+    this.doodleLeash = snapshot.doodleLeash ? { ...snapshot.doodleLeash } : null;
     snapshot.fighters.forEach((data, index) => {
       const fighter = this.fighters[index];
       if (!fighter) return;
@@ -2727,6 +2868,7 @@ export class GameEngine {
     this.drawExplosions(ctx);
     this.drawRoseField(ctx);
     this.drawFighters(ctx);
+    this.drawDoodleLeash(ctx);
     this.drawParticles(ctx);
     this.drawWeather(ctx);
     ctx.restore();
@@ -2967,6 +3109,41 @@ export class GameEngine {
   drawFighters(ctx) {
     this.drawFighter(ctx, this.fighters[0]);
     this.drawFighter(ctx, this.fighters[1]);
+  }
+
+  drawDoodleLeash(ctx) {
+    const leash = this.doodleLeash;
+    if (!leash) return;
+    const owner = this.fighters[leash.owner];
+    const target = this.fighters[leash.target];
+    if (!owner || !target) return;
+    const startX = owner.x + owner.facing * 14;
+    const startY = owner.y - 43;
+    const endX = target.x;
+    const endY = target.y - 42;
+    ctx.save();
+    ctx.globalAlpha = 0.86;
+    for (let i = 0; i < 12; i += 1) {
+      const progress = i / 11;
+      const x = lerp(startX, endX, progress);
+      const y = lerp(startY, endY, progress) + Math.sin(progress * Math.PI * 4 + this.now * 10) * 5;
+      ctx.fillStyle = i % 3 === 0 ? "#f08bb5" : i % 3 === 1 ? "#50d2d1" : "#fff3bd";
+      ctx.fillRect(Math.round(x - 3), Math.round(y - 3), 7, 7);
+      if (i % 3 === 0) {
+        ctx.fillStyle = "#23263a";
+        ctx.fillRect(Math.round(x - 1), Math.round(y - 2), 1, 1);
+        ctx.fillRect(Math.round(x + 2), Math.round(y - 2), 1, 1);
+      }
+    }
+    ctx.globalAlpha = 0.34;
+    ctx.fillStyle = leash.phase === "pull" ? "#65e4e3" : "#f17fad";
+    const arrowDirection = leash.phase === "pull" ? -leash.direction : leash.direction;
+    for (let i = 1; i <= 3; i += 1) {
+      const x = lerp(startX, endX, 0.28 + i * 0.12);
+      const y = lerp(startY, endY, 0.28 + i * 0.12);
+      ctx.fillRect(Math.round(x), Math.round(y - 12), Math.round(arrowDirection * (8 + i * 2)), 3);
+    }
+    ctx.restore();
   }
 
   drawRoseField(ctx) {

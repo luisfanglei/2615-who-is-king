@@ -121,8 +121,9 @@ def main() -> None:
       })
     """)
     assert battle["player"] == "小潘", battle
-    assert battle["playerHp"] == 130 and battle["bossHp"] == 92, battle
+    assert battle["playerHp"] == 130 and battle["bossHp"] == 99, battle
     assert battle["difficulty"] == "easy", battle
+    evaluate(client, "window.__classBreak.game.playType = 'training'")
 
     evaluate(client, "window.__classBreak.game.fighters[0].energy = 100")
     evaluate(client, "window.dispatchEvent(new KeyboardEvent('keydown', {code:'KeyL'}))")
@@ -608,7 +609,7 @@ def main() -> None:
         game.fighters[0].character = window.__classBreak.characters[11];
         game.fighters[0].energy = 100;
         game.fighters[0].x = 170;
-        game.fighters[1].x = 540;
+        game.fighters[1].x = 500;
         game.fighters[1].state = 'idle';
       })()
     """)
@@ -616,9 +617,34 @@ def main() -> None:
     wait(0.08)
     evaluate(client, "window.dispatchEvent(new KeyboardEvent('keyup', {code:'KeyL'}))")
     wait(0.6)
-    doodles = evaluate(client, "window.__classBreak.game.projectiles.map(projectile => projectile.kind)")
-    assert doodles.count("doodle") >= 3, doodles
-    screenshot(client, "/tmp/class-break-xiaoxi-summons.png")
+    leash_pull = evaluate(client, """
+      (() => {
+        const game = window.__classBreak.game;
+        return {
+          active: Boolean(game.doodleLeash),
+          phase: game.doodleLeash?.phase || null,
+          distance: Math.abs(game.fighters[1].x - game.fighters[0].x),
+          targetState: game.fighters[1].state
+        };
+      })()
+    """)
+    assert leash_pull["active"] and leash_pull["distance"] < 100, leash_pull
+    screenshot(client, "/tmp/class-break-xiaoxi-leash.png")
+    wait(0.4)
+    leash_push = evaluate(client, """
+      (() => {
+        const game = window.__classBreak.game;
+        return {
+          active: Boolean(game.doodleLeash),
+          distance: Math.abs(game.fighters[1].x - game.fighters[0].x),
+          targetState: game.fighters[1].state
+        };
+      })()
+    """)
+    assert leash_push["distance"] > leash_pull["distance"] + 80, {
+      "pull": leash_pull,
+      "push": leash_push
+    }
 
     client.call("Emulation.setDeviceMetricsOverride", {
         "width": 844,
@@ -694,7 +720,7 @@ def main() -> None:
         "xiaomei": {"bubbles": bubbles, "heavy": heavy_bubbles, "spray": spray, "wet": wet},
         "haste": haste,
         "rage": rage,
-        "crazyClub": doodles,
+        "leash": {"pull": leash_pull, "push": leash_push},
         "detailLayout": detail_layout,
         "mobileControls": {"right": held_right, "up": held_up},
     }, ensure_ascii=False))

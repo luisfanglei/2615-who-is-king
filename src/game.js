@@ -6,10 +6,10 @@ import {
   STAGE_CONFIG,
   getBoss,
   getCharacter
-} from "./characters.js?v=1.0.8";
-import { GameEngine } from "./engine.js?v=1.0.8";
-import { drawBackdrop, drawPortrait, drawStudent } from "./sprites.js?v=1.0.8";
-import { RoomClient } from "./network.js?v=1.0.8";
+} from "./characters.js?v=1.0.9";
+import { GameEngine } from "./engine.js?v=1.0.9";
+import { drawBackdrop, drawPortrait, drawStudent } from "./sprites.js?v=1.0.9";
+import { RoomClient } from "./network.js?v=1.0.9";
 
 const STORAGE = {
   selected: "class-break-clash:selected",
@@ -17,7 +17,7 @@ const STORAGE = {
   settings: "class-break-clash:settings",
   tutorialSeen: "class-break-clash:tutorial-seen"
 };
-const GAME_VERSION = "1.0.8";
+const GAME_VERSION = "1.0.9";
 
 const DEFAULT_SETTINGS = {
   sound: true,
@@ -263,7 +263,13 @@ class Controls {
       button.classList.remove("pressed");
     });
     document.querySelectorAll("[data-joystick]").forEach((stick) => {
-      stick.classList.remove("active");
+      stick.classList.remove(
+        "active",
+        "direction-left",
+        "direction-right",
+        "direction-up",
+        "direction-down"
+      );
       const knob = stick.querySelector("[data-joystick-knob]");
       if (knob) knob.style.transform = "translate(0, 0)";
     });
@@ -330,7 +336,7 @@ class Controls {
       const held = this.touchHeldByPlayer[player];
       const pressed = this.touchPressedByPlayer[player];
       let pointerId = null;
-      const joystickActions = ["left", "right", "jump"];
+      const joystickActions = ["left", "right", "jump", "block"];
 
       const updateStick = (event) => {
         if (pointerId !== null && event.pointerId !== pointerId) return;
@@ -348,6 +354,7 @@ class Controls {
         knob.style.transform = `translate(${dx}px, ${dy}px)`;
 
         const wasJumping = held.has("jump");
+        const wasBlocking = held.has("block");
         for (const action of joystickActions) held.delete(action);
         if (dx < -12) held.add("left");
         if (dx > 12) held.add("right");
@@ -355,7 +362,18 @@ class Controls {
           held.add("jump");
           if (!wasJumping) pressed.add("jump");
         }
-        stick.classList.toggle("active", held.has("left") || held.has("right") || held.has("jump"));
+        if (dy > maxDistance * 0.48) {
+          held.add("block");
+          if (!wasBlocking) pressed.add("block");
+        }
+        stick.classList.toggle("direction-left", dx < -12);
+        stick.classList.toggle("direction-right", dx > 12);
+        stick.classList.toggle("direction-up", dy < -maxDistance * 0.48);
+        stick.classList.toggle("direction-down", dy > maxDistance * 0.48);
+        stick.classList.toggle(
+          "active",
+          held.has("left") || held.has("right") || held.has("jump") || held.has("block")
+        );
       };
 
       const releaseStick = (event) => {
@@ -367,7 +385,13 @@ class Controls {
         pointerId = null;
         for (const action of joystickActions) held.delete(action);
         knob.style.transform = "translate(0, 0)";
-        stick.classList.remove("active");
+        stick.classList.remove(
+          "active",
+          "direction-left",
+          "direction-right",
+          "direction-up",
+          "direction-down"
+        );
       };
 
       stick.addEventListener("pointerdown", (event) => {
@@ -1194,6 +1218,7 @@ function startBossBattle(stageId) {
 
   app.flow = "boss";
   const battleStageId = boss.stageId || boss.id;
+  const bossHealthScale = { easy: 1.08, normal: 1.14, hard: 1.22 }[boss.aiDifficulty] || 1.12;
   const bossPlayerHealth = (boss.playerHealth || app.selectedCharacter.health + 15) +
     Math.max(0, app.selectedCharacter.health - 100);
   launchBattle({
@@ -1212,7 +1237,11 @@ function startBossBattle(stageId) {
           isBoss: false,
           health: bossPlayerHealth
         },
-        { character: boss, isBoss: true, health: boss.health }
+        {
+          character: boss,
+          isBoss: true,
+          health: Math.round(boss.health * bossHealthScale)
+        }
       ]
     }
   });
@@ -1309,6 +1338,7 @@ function startAIBattle() {
     showToast("至少需要两名已完成角色才能挑战 AI");
     return;
   }
+  const aiHealthScale = { easy: 1.05, normal: 1.14, hard: 1.25 }[app.aiDifficulty] || 1.14;
   launchBattle({
     type: "ai",
     stageId: "arena",
@@ -1319,7 +1349,11 @@ function startAIBattle() {
       difficulty: app.aiDifficulty,
       players: [
         { character: app.selectedCharacter, isBoss: false },
-        { character: opponent, isBoss: false }
+        {
+          character: opponent,
+          isBoss: false,
+          health: Math.round(opponent.health * aiHealthScale)
+        }
       ]
     }
   });
@@ -1755,63 +1789,73 @@ function drawTitle(time) {
   const canvas = document.querySelector("#title-canvas");
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  gradient.addColorStop(0, "rgba(105, 170, 208, 0.04)");
-  gradient.addColorStop(0.55, "rgba(243, 163, 100, 0.18)");
-  gradient.addColorStop(1, "#18203b");
-  ctx.fillStyle = gradient;
+  const pulse = 0.5 + Math.sin(time * 1.7) * 0.5;
+
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  const glow = ctx.createRadialGradient(385, 298, 40, 430, 330, 360);
+  glow.addColorStop(0, `rgba(229, 82, 119, ${0.1 + pulse * 0.035})`);
+  glow.addColorStop(0.54, "rgba(201, 52, 89, 0.045)");
+  glow.addColorStop(1, "rgba(201, 52, 89, 0)");
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  ctx.fillStyle = "#2a3755";
-  ctx.fillRect(0, 185, canvas.width, 65);
-  ctx.fillStyle = "#465677";
-  ctx.fillRect(0, 182, canvas.width, 4);
-  for (let x = -20; x < canvas.width; x += 52) {
-    ctx.fillStyle = "#151d34";
-    ctx.fillRect(x, 196, 42, 2);
-    ctx.fillRect(x + 20, 186, 2, 60);
-  }
-  for (let x = 24; x < canvas.width; x += 78) {
-    ctx.fillStyle = "rgba(242, 225, 178, 0.17)";
-    ctx.fillRect(x, 129, 47, 52);
-    ctx.fillStyle = "rgba(21, 27, 53, 0.65)";
-    ctx.fillRect(x + 3, 132, 41, 46);
-  }
-
-  const p1 = app.selectedCharacter;
-  const p2 = p1 ? chooseOpponent(p1.id) : null;
-  if (p1) {
-    drawStudent(ctx, 258 + Math.sin(time * 2) * 3, 212, p1, {
-      state: "idle",
-      facing: 1,
-      scale: 1.6,
-      time
-    });
-  } else {
-    drawQuestionFighter(ctx, 258, time);
-  }
-  if (p2) {
-    drawStudent(ctx, 400 - Math.sin(time * 2) * 3, 212, p2, {
-      state: "idle",
-      facing: -1,
-      scale: 1.6,
-      time: time + 0.8
-    });
-  } else {
-    drawQuestionFighter(ctx, 400, time);
-  }
-  ctx.save();
-  ctx.globalAlpha = 0.18;
-  ctx.fillStyle = "#ffcf3d";
+  ctx.globalAlpha = 0.38;
+  ctx.fillStyle = "#fffdf4";
   ctx.beginPath();
-  ctx.moveTo(318, 38);
-  ctx.lineTo(345, 87);
-  ctx.lineTo(320, 84);
-  ctx.lineTo(306, 135);
-  ctx.lineTo(312, 80);
-  ctx.lineTo(285, 80);
+  ctx.moveTo(244, 0);
+  ctx.lineTo(376, 0);
+  ctx.lineTo(277, 520);
+  ctx.lineTo(126, 520);
   ctx.closePath();
   ctx.fill();
+  ctx.fillStyle = "#b8244d";
+  ctx.globalAlpha = 0.055;
+  ctx.beginPath();
+  ctx.moveTo(504, 0);
+  ctx.lineTo(652, 0);
+  ctx.lineTo(535, 520);
+  ctx.lineTo(368, 520);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = "rgba(58, 52, 61, 0.09)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 7; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(185 + i * 64, 520);
+    ctx.lineTo(330 + i * 18, 430);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  for (let i = 0; i < 22; i += 1) {
+    const depth = 0.48 + (i % 6) * 0.1;
+    const px = (i * 83 + time * (12 + depth * 23)) % (canvas.width + 90) - 45;
+    const py = (i * 41 + time * (22 + depth * 18)) % 490;
+    const size = 2.8 + depth * 4.6;
+    ctx.save();
+    ctx.translate(Math.round(px), Math.round(py));
+    ctx.rotate(time * (0.35 + depth * 0.6) + i);
+    ctx.globalAlpha = 0.18 + depth * 0.35;
+    ctx.fillStyle = i % 4 === 0 ? "#ff9eb2" : i % 3 === 0 ? "#e15b7d" : "#aa274c";
+    ctx.beginPath();
+    ctx.moveTo(0, -size * 0.72);
+    ctx.bezierCurveTo(size * 0.88, -size * 0.35, size * 0.7, size * 0.5, 0, size * 0.75);
+    ctx.bezierCurveTo(-size * 0.7, size * 0.5, -size * 0.88, -size * 0.35, 0, -size * 0.72);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.globalAlpha = 0.12 + pulse * 0.06;
+  ctx.strokeStyle = "#b3294f";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(414, 318, 245 + pulse * 10, 88 + pulse * 4, -0.2, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
 }
 

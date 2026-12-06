@@ -94,6 +94,31 @@ def main() -> None:
     assert controls["positions"][0] > before[0] + 5, {"before": before, "after": controls}
     assert controls["positions"][1] < before[1] - 5, {"before": before, "after": controls}
     screenshot(client, "/tmp/class-break-local-two-player-mobile.png")
+    evaluate(client, """
+      (() => {
+        const sticks = document.querySelectorAll('[data-joystick]');
+        sticks[0].dispatchEvent(new PointerEvent('pointerup', {bubbles: true, pointerId: 31}));
+        sticks[1].dispatchEvent(new PointerEvent('pointerup', {bubbles: true, pointerId: 32}));
+        const p1 = sticks[0].getBoundingClientRect();
+        sticks[0].dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, pointerId: 33,
+          clientX: p1.left + p1.width / 2, clientY: p1.bottom - 10
+        }));
+      })()
+    """)
+    time.sleep(0.15)
+    down_input = evaluate(client, """
+      ({
+        p1: [...window.__classBreak.controls.touchHeldByPlayer[0]],
+        p2: [...window.__classBreak.controls.touchHeldByPlayer[1]]
+      })
+    """)
+    assert "block" in down_input["p1"] and "block" not in down_input["p2"], down_input
+    evaluate(client, """
+      document.querySelector('[data-joystick][data-player="0"]').dispatchEvent(
+        new PointerEvent('pointerup', {bubbles: true, pointerId: 33})
+      )
+    """)
 
     client.call("Emulation.setDeviceMetricsOverride", {
         "width": 390,
@@ -126,6 +151,7 @@ def main() -> None:
     print(json.dumps({
         "layout": layout,
         "controls": controls,
+        "downInput": down_input,
         "portrait": portrait
     }, ensure_ascii=False))
 
