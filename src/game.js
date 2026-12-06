@@ -6,10 +6,10 @@ import {
   STAGE_CONFIG,
   getBoss,
   getCharacter
-} from "./characters.js?v=1.1.1";
-import { GameEngine } from "./engine.js?v=1.1.1";
-import { drawBackdrop, drawPortrait, drawStudent } from "./sprites.js?v=1.1.1";
-import { RoomClient } from "./network.js?v=1.1.1";
+} from "./characters.js?v=1.1.2";
+import { GameEngine } from "./engine.js?v=1.1.2";
+import { drawBackdrop, drawPortrait, drawStudent } from "./sprites.js?v=1.1.2";
+import { RoomClient } from "./network.js?v=1.1.2";
 
 const STORAGE = {
   selected: "class-break-clash:selected",
@@ -17,7 +17,7 @@ const STORAGE = {
   settings: "class-break-clash:settings",
   tutorialSeen: "class-break-clash:tutorial-seen"
 };
-const GAME_VERSION = "1.1.1";
+const GAME_VERSION = "1.1.2";
 
 const DEFAULT_SETTINGS = {
   sound: true,

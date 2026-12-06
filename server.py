@@ -13,6 +13,7 @@ import os
 import secrets
 import socket
 import struct
+import webbrowser
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
@@ -20,7 +21,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parent
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 MAX_PAYLOAD = 1_000_000
-GAME_VERSION = "1.1.1"
+GAME_VERSION = "1.1.2"
 
 
 class WebSocketClient:
@@ -405,6 +406,7 @@ async def main() -> None:
     parser = argparse.ArgumentParser(description="Class Break Clash game and room server")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8000")))
+    parser.add_argument("--open-browser", action="store_true")
     args = parser.parse_args()
 
     server = await asyncio.start_server(handle_client, args.host, args.port)
@@ -412,6 +414,11 @@ async def main() -> None:
     for address in local_addresses():
         print(f"  http://{address}:{args.port}")
     print("同一局域网内的手机可打开上方局域网地址。按 Ctrl+C 停止。")
+    if args.open_browser:
+        asyncio.get_running_loop().call_later(
+            0.5,
+            lambda: webbrowser.open(f"http://127.0.0.1:{args.port}/")
+        )
     async with server:
         await server.serve_forever()
 
