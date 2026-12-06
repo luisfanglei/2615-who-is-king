@@ -89,6 +89,8 @@ function drawLegs(ctx, char, state, walkFrame, facing) {
                       ? "#dffcff"
                     : char.id === "xiaoyi"
                       ? "#5b6170"
+                    : char.id === "xiaodong"
+                      ? "#d15b63"
                     : "#f2eee7";
   const baseY = jumping ? -5 : crouch ? 3 : 0;
 
@@ -228,6 +230,16 @@ function drawTorso(ctx, char, state, facing, stateTimer = 0, vy = 0) {
     block(ctx, 9, torsoY + 14, 3, 4, "#aeb8c7");
     block(ctx, 6, torsoY + 21, 9, 2, "#252933");
   }
+  if (char.id === "xiaodong") {
+    block(ctx, -5, torsoY + 3, 10, 4, "#d8d3cd");
+    block(ctx, -2, torsoY + 6, 5, 12, "#8e2432");
+    block(ctx, 1, torsoY + 7, 3, 9, "#25262f");
+    block(ctx, -10, torsoY + 8, 4, 14, "#30323c");
+    block(ctx, 7, torsoY + 9, 4, 13, "#0f1117");
+    block(ctx, 5, torsoY + 18, 7, 2, "#b9bec7");
+    block(ctx, 6, torsoY + 20, 5, 2, "#b9bec7");
+    block(ctx, -8, torsoY + 21, 16, 2, "#090a0f");
+  }
   ctx.restore();
 }
 
@@ -366,6 +378,18 @@ function drawHead(ctx, char, state, facing, time) {
     block(ctx, 9, headY + 6, 4, 8, "#363b46");
     block(ctx, -14, headY + 18, 2, 16, "#566070");
     block(ctx, -12, headY + 32, 7, 2, "#8d96a6");
+  }
+  if (char.id === "xiaodong") {
+    block(ctx, -10, headY - 1, 5, 5, hairColor);
+    block(ctx, -5, headY - 3, 5, 4, hairColor);
+    block(ctx, 0, headY - 4, 5, 5, hairColor);
+    block(ctx, 5, headY - 2, 5, 4, hairColor);
+    block(ctx, 9, headY + 2, 4, 5, hairColor);
+    block(ctx, -11, headY + 6, 3, 11, hairColor);
+    block(ctx, 9, headY + 7, 3, 9, hairColor);
+    block(ctx, -5, headY + 14, 3, 1, "#8c5551");
+    block(ctx, 3, headY + 14, 3, 1, "#8c5551");
+    block(ctx, 10, headY + 12, 2, 4, "#dec4a6");
   }
 }
 
@@ -555,6 +579,8 @@ export function drawStudent(ctx, x, y, char, options = {}) {
         ? "#c9f8ff"
       : char.id === "xiaoyi"
         ? "#c4ccd8"
+      : char.id === "xiaodong"
+        ? "#52151f"
       : char.id === "xiaoji" || char.id === "xiaowei"
         ? "#e3c174"
         : "#a9e5ff";
@@ -568,6 +594,8 @@ export function drawStudent(ctx, x, y, char, options = {}) {
         ? "#3e93b1"
       : char.id === "xiaoyi"
         ? "#5e6674"
+      : char.id === "xiaodong"
+        ? "#e0747c"
       : char.id === "xiaoji" || char.id === "xiaowei"
         ? "#765433"
         : "#4cb8e7";
@@ -602,6 +630,11 @@ export function drawStudent(ctx, x, y, char, options = {}) {
       block(ctx, -13, -52, 26, 2, shieldInk);
       block(ctx, -19, -49, 5, 12, "#3d434e");
       block(ctx, 14, -49, 5, 12, "#3d434e");
+    }
+    if (char.id === "xiaodong") {
+      block(ctx, -16, -49, 32, 5, shieldMain);
+      block(ctx, -13, -45, 26, 3, shieldInk);
+      block(ctx, -14, -39, 28, 3, "#171921");
     }
     if (char.id === "xiaoxi") {
       block(ctx, -16, -54, 10, 8, "#ef75ad");

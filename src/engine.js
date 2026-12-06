@@ -1,5 +1,5 @@
-import { STAGE_CONFIG } from "./characters.js?v=1.0.9";
-import { drawBackdrop, drawBoss, drawStudent } from "./sprites.js?v=1.0.9";
+import { STAGE_CONFIG } from "./characters.js?v=1.1.1";
+import { drawBackdrop, drawBoss, drawStudent } from "./sprites.js?v=1.1.1";
 
 const VIEW_WIDTH = 640;
 const VIEW_HEIGHT = 360;
@@ -163,6 +163,9 @@ class Fighter {
     this.charmTarget = -1;
     this.counterTimer = 0;
     this.armorUsed = false;
+    this.ridingMoto = false;
+    this.motoTimer = 0;
+    this.motoHitCooldown = 0;
     this.slowTimer = 0;
     this.slowMaxTimer = 0;
     this.slowFactor = 1;
@@ -225,6 +228,9 @@ class Fighter {
     this.attack = null;
     this.stateTimer = 0;
     this.vx *= 0.4;
+    this.ridingMoto = false;
+    this.motoTimer = 0;
+    this.motoHitCooldown = 0;
   }
 }
 
@@ -982,7 +988,7 @@ export class GameEngine {
     }
 
     if (fighter.isAttacking()) {
-      this.updateAttack(fighter, opponent, dt);
+      this.updateAttack(fighter, opponent, dt, input);
       this.tryChainAttack(fighter);
       if (
         fighter.state === "special" &&
@@ -1219,7 +1225,7 @@ export class GameEngine {
     return false;
   }
 
-  updateAttack(fighter, opponent, dt) {
+  updateAttack(fighter, opponent, dt, input = blankInput()) {
     const attack = fighter.attack;
     if (!attack) {
       fighter.setIdle();
@@ -1307,7 +1313,7 @@ export class GameEngine {
       }
     }
     if (attack.kind === "special") {
-      this.updateSpecial(fighter, opponent, t);
+      this.updateSpecial(fighter, opponent, t, input, dt);
       if (fighter.state === "dash") {
         attack.activeStart = 0.03;
         attack.activeEnd = attack.duration;
@@ -1332,7 +1338,7 @@ export class GameEngine {
     }
   }
 
-  updateSpecial(fighter, opponent, t) {
+  updateSpecial(fighter, opponent, t, input = blankInput(), dt = 1 / 60) {
     const type = fighter.character.special;
     if (fighter.isBoss) {
       if (type === "ruler") {
@@ -1737,6 +1743,75 @@ export class GameEngine {
       return;
     }
 
+    if (type === "motorcycle") {
+      if (fighter.specialStep === 0 && t >= 0.16) {
+        fighter.specialStep = 1;
+        fighter.state = "dash";
+        fighter.ridingMoto = true;
+        fighter.motoTimer = 2.08;
+        fighter.motoHitCooldown = 0.05;
+        if (fighter.attack) fighter.attack.motoHits = 0;
+        fighter.vx = fighter.facing * (fighter.character.motorcycleSpeed || 350);
+        fighter.invulnerable = 0.12;
+        if (fighter.attack) fighter.attack.projectileOnly = true;
+        this.spawnHitSparks(fighter.x, fighter.y - 45, "#d15b63", 10);
+        this.addFloater("狂野摩托！", fighter.x, fighter.y - 96, "#ffaaa8", 15);
+        this.spawnDust(fighter.x, fighter.y, 8);
+        this.callbacks.onSound?.("dash");
+        return;
+      }
+
+      if (fighter.specialStep === 1 && fighter.ridingMoto) {
+        let steer = fighter.facing;
+        if (input.left) steer = -1;
+        if (input.right) steer = 1;
+        fighter.facing = steer;
+        fighter.state = "dash";
+        fighter.vx = steer * (fighter.character.motorcycleSpeed || 350);
+        fighter.motoTimer = Math.max(0, fighter.motoTimer - dt);
+        fighter.motoHitCooldown = Math.max(0, fighter.motoHitCooldown - dt);
+        if (
+          fighter.attack &&
+          fighter.motoHitCooldown <= 0 &&
+          Math.abs(opponent.x - fighter.x) < 52 &&
+          Math.abs(opponent.y - fighter.y) < 58
+        ) {
+          fighter.attack.hit = true;
+          fighter.attack.motoHits = (fighter.attack.motoHits || 0) + 1;
+          const repeated = fighter.attack.motoHits > 1;
+          const wasBlocking = opponent.state === "guard" &&
+            opponent.grounded &&
+            (fighter.x - opponent.x) * opponent.facing > 0;
+          this.hitFighter(fighter, opponent, {
+            kind: "special",
+            damage: repeated ? 14 : 22,
+            guardDamage: 38,
+            stun: repeated ? 0.46 : 0.58,
+            knockback: repeated ? 225 : 265,
+            launch: repeated ? 95 : 125
+          }, "motorcycle");
+          this.addFloater(
+            fighter.attack.motoHits > 1 ? `反复撞 x${fighter.attack.motoHits}` : "撞飞！",
+            opponent.x,
+            opponent.y - 104,
+            "#ffb2a8",
+            repeated ? 13 : 14
+          );
+          fighter.motoHitCooldown = 0.42;
+          this.shake = Math.max(this.shake, 9);
+          if (wasBlocking) {
+            fighter.vx *= -0.3;
+            fighter.motoTimer = Math.min(fighter.motoTimer, 0.18);
+          }
+        }
+        if (fighter.motoTimer <= 0) {
+          fighter.ridingMoto = false;
+          fighter.vx *= 0.2;
+        }
+      }
+      return;
+    }
+
     if (type === "rosefield") {
       if (fighter.specialStep === 0 && t >= 0.48) {
         fighter.specialStep = 1;
@@ -1860,7 +1935,8 @@ export class GameEngine {
     const isBlocking = defender.state === "guard" && defender.grounded;
     const facingAttacker = (attacker.x - defender.x) * defender.facing > 0;
     if (defender.counterTimer > 0 && facingAttacker) {
-      const counterDamage = 11;
+      const counterDamage = defender.character.counterDamage || 11;
+      this.applyDamageReflection(attacker, defender, attack.damage, 1);
       attacker.health = Math.max(0, attacker.health - counterDamage);
       attacker.flash = 0.12;
       attacker.state = "hurt";
@@ -1869,7 +1945,13 @@ export class GameEngine {
       attacker.vx = Math.sign(attacker.x - defender.x) * 170;
       defender.energy = Math.min(MAX_ENERGY, defender.energy + 8);
       this.spawnHitSparks(attacker.x, attacker.y - 44, "#ffe18a", 10);
-      this.addFloater("反击！", attacker.x, attacker.y - 88, "#ffe18a", 13);
+      this.addFloater(
+        defender.character.id === "xiaodong" ? "你完了！" : "反击！",
+        attacker.x,
+        attacker.y - 88,
+        "#ffe18a",
+        13
+      );
       this.hitStop = 0.08;
       this.shake = Math.max(this.shake, 7);
       this.callbacks.onSound?.("heavyHit");
@@ -1877,6 +1959,10 @@ export class GameEngine {
       return;
     }
     const blocked = isBlocking && facingAttacker;
+    if (defender.ridingMoto) {
+      defender.ridingMoto = false;
+      defender.motoTimer = 0;
+    }
     const cpuDamageMultiplier = attacker.slot === 1 && this.playType === "ai"
       ? this.mode === "boss"
         ? { easy: 1.1, normal: 1.18, hard: 1.26 }[this.difficulty]
@@ -1910,7 +1996,9 @@ export class GameEngine {
       }
       this.applyFreeze(attacker, defender, attack, 0.42);
       this.applySlow(attacker, defender, attack, 0.35);
+      this.applyDamageReflection(attacker, defender, attack.damage, 0.35);
       if (defender.health <= 0) this.knockOut(defender, attacker);
+      else if (attacker.health <= 0) this.knockOut(attacker, defender);
       return;
     }
 
@@ -1941,7 +2029,7 @@ export class GameEngine {
 
     if (
       defender.state === "heavy" &&
-      defender.character.armorOnHeavy &&
+      (defender.character.armorOnHeavy || defender.attack?.armor) &&
       !defender.armorUsed &&
       defender.grounded
     ) {
@@ -1954,7 +2042,9 @@ export class GameEngine {
       this.hitStop = 0.035;
       this.applyFreeze(attacker, defender, attack, 0.68);
       this.applySlow(attacker, defender, attack, 0.65);
+      this.applyDamageReflection(attacker, defender, attack.damage, 0.7);
       if (defender.health <= 0) this.knockOut(defender, attacker);
+      else if (attacker.health <= 0) this.knockOut(attacker, defender);
       return;
     }
 
@@ -1963,6 +2053,7 @@ export class GameEngine {
     attacker.comboTimer = 1.15;
     const comboScale = attacker.comboCount > 5 ? 1 - (attacker.comboCount - 5) * 0.08 : 1;
     const damage = Math.max(1, absoluteDamage * comboScale);
+    this.applyDamageReflection(attacker, defender, damage, 1);
     const hitFromLeft = attacker.x < defender.x;
     defender.health = Math.max(0, defender.health - damage);
     defender.state = "hurt";
@@ -2028,6 +2119,17 @@ export class GameEngine {
     this.applyFreeze(attacker, defender, attack, 1);
     this.applySlow(attacker, defender, attack, 1);
     if (defender.health <= 0) this.knockOut(defender, attacker);
+    else if (attacker.health <= 0) this.knockOut(attacker, defender);
+  }
+
+  applyDamageReflection(attacker, defender, damage, multiplier = 1) {
+    const ratio = defender.character.damageReflect || 0;
+    if (ratio <= 0 || attacker.state === "ko") return;
+    const reflected = Math.max(1, Math.round(damage * ratio * multiplier));
+    attacker.health = Math.max(0, attacker.health - reflected);
+    attacker.flash = Math.max(attacker.flash, 0.08);
+    this.addFloater(`反伤 ${reflected}`, attacker.x, attacker.y - 108, "#ff9a92", 10);
+    this.spawnHitSparks(attacker.x, attacker.y - 42, "#d15b63", 5);
   }
 
   applySlow(attacker, defender, attack, multiplier = 1) {
@@ -2788,6 +2890,8 @@ export class GameEngine {
         charmTarget: fighter.charmTarget,
         counterTimer: fighter.counterTimer,
         armorUsed: fighter.armorUsed,
+        ridingMoto: fighter.ridingMoto,
+        motoTimer: fighter.motoTimer,
         slowTimer: fighter.slowTimer,
         slowMaxTimer: fighter.slowMaxTimer,
         slowFactor: fighter.slowFactor,
@@ -3022,6 +3126,9 @@ export class GameEngine {
       ctx.fillRect(Math.round(fighter.x - 3), Math.round(fighter.y - 88), 6, 10);
       ctx.restore();
     }
+    if (fighter.ridingMoto) {
+      this.drawMotorcycle(ctx, fighter);
+    }
     if (fighter.isBoss) {
       const phase = fighter.healthRatio < 0.45 ? 2 : 1;
       drawBoss(ctx, fighter.x, fighter.y, fighter.character, {
@@ -3109,6 +3216,40 @@ export class GameEngine {
   drawFighters(ctx) {
     this.drawFighter(ctx, this.fighters[0]);
     this.drawFighter(ctx, this.fighters[1]);
+  }
+
+  drawMotorcycle(ctx, fighter) {
+    const x = Math.round(fighter.x);
+    const y = Math.round(fighter.y);
+    const direction = fighter.facing;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(direction, 1);
+    ctx.globalAlpha = 0.24;
+    ctx.fillStyle = "#181a22";
+    ctx.fillRect(-32, -4, 64, 6);
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 3; i += 1) {
+      ctx.fillStyle = i % 2 ? "#cf4c59" : "#efe4d4";
+      ctx.fillRect(-42 - i * 11, -24 - i * 3, 13 + i * 5, 2);
+    }
+    ctx.fillStyle = "#090a0e";
+    ctx.fillRect(-25, -18, 14, 14);
+    ctx.fillRect(13, -18, 14, 14);
+    ctx.fillStyle = "#565965";
+    ctx.fillRect(-22, -15, 8, 8);
+    ctx.fillRect(16, -15, 8, 8);
+    ctx.fillStyle = "#1b1d25";
+    ctx.fillRect(-16, -25, 34, 11);
+    ctx.fillRect(-7, -31, 21, 8);
+    ctx.fillStyle = "#d15b63";
+    ctx.fillRect(-13, -24, 17, 4);
+    ctx.fillRect(8, -29, 8, 3);
+    ctx.fillStyle = "#d7dbe3";
+    ctx.fillRect(14, -32, 5, 4);
+    ctx.fillStyle = "#ffd264";
+    ctx.fillRect(17, -31, 2, 2);
+    ctx.restore();
   }
 
   drawDoodleLeash(ctx) {
@@ -3742,6 +3883,14 @@ export class GameEngine {
         timer: fighter.poisonTimer,
         max: fighter.poisonMaxTimer || 1,
         color: POISON_COLORS[Math.floor(this.now * 8) % POISON_COLORS.length]
+      });
+    }
+    if (fighter.counterTimer > 0) {
+      effects.push({
+        label: "看啥架势",
+        timer: fighter.counterTimer,
+        max: 0.88,
+        color: "#ffaaa8"
       });
     }
     if (fighter.freezeTimer > 0) {

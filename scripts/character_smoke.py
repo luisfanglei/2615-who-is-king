@@ -49,9 +49,9 @@ def main() -> None:
         confirmDisabled: document.querySelector('#btn-character-confirm')?.disabled
       })
     """)
-    expected_names = ["小潘", "小李", "小铭", "小邵", "小季", "小炜", "小琛", "小伟", "小梅", "小跃", "小擂", "小熙", "小汪", "小毅"]
+    expected_names = ["小潘", "小李", "小铭", "小邵", "小季", "小炜", "小琛", "小伟", "小梅", "小跃", "小擂", "小熙", "小汪", "小毅", "小董"]
     assert roster["characters"] == expected_names, roster
-    assert len(roster["cards"]) == 14, roster
+    assert len(roster["cards"]) == 15, roster
     assert roster["cards"][0]["name"] == "小潘", roster
     assert roster["cards"][1]["name"] == "小李" and not roster["cards"][1]["empty"], roster
     assert roster["cards"][2]["name"] == "小铭" and not roster["cards"][2]["empty"], roster

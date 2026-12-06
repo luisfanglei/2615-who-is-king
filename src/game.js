@@ -6,10 +6,10 @@ import {
   STAGE_CONFIG,
   getBoss,
   getCharacter
-} from "./characters.js?v=1.0.9";
-import { GameEngine } from "./engine.js?v=1.0.9";
-import { drawBackdrop, drawPortrait, drawStudent } from "./sprites.js?v=1.0.9";
-import { RoomClient } from "./network.js?v=1.0.9";
+} from "./characters.js?v=1.1.1";
+import { GameEngine } from "./engine.js?v=1.1.1";
+import { drawBackdrop, drawPortrait, drawStudent } from "./sprites.js?v=1.1.1";
+import { RoomClient } from "./network.js?v=1.1.1";
 
 const STORAGE = {
   selected: "class-break-clash:selected",
@@ -17,7 +17,7 @@ const STORAGE = {
   settings: "class-break-clash:settings",
   tutorialSeen: "class-break-clash:tutorial-seen"
 };
-const GAME_VERSION = "1.0.9";
+const GAME_VERSION = "1.1.1";
 
 const DEFAULT_SETTINGS = {
   sound: true,
@@ -1789,73 +1789,63 @@ function drawTitle(time) {
   const canvas = document.querySelector("#title-canvas");
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const pulse = 0.5 + Math.sin(time * 1.7) * 0.5;
-
-  ctx.save();
-  ctx.globalCompositeOperation = "screen";
-  const glow = ctx.createRadialGradient(385, 298, 40, 430, 330, 360);
-  glow.addColorStop(0, `rgba(229, 82, 119, ${0.1 + pulse * 0.035})`);
-  glow.addColorStop(0.54, "rgba(201, 52, 89, 0.045)");
-  glow.addColorStop(1, "rgba(201, 52, 89, 0)");
-  ctx.fillStyle = glow;
+  const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  gradient.addColorStop(0, "rgba(105, 170, 208, 0.04)");
+  gradient.addColorStop(0.55, "rgba(243, 163, 100, 0.18)");
+  gradient.addColorStop(1, "#18203b");
+  ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  ctx.globalAlpha = 0.38;
-  ctx.fillStyle = "#fffdf4";
-  ctx.beginPath();
-  ctx.moveTo(244, 0);
-  ctx.lineTo(376, 0);
-  ctx.lineTo(277, 520);
-  ctx.lineTo(126, 520);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#b8244d";
-  ctx.globalAlpha = 0.055;
-  ctx.beginPath();
-  ctx.moveTo(504, 0);
-  ctx.lineTo(652, 0);
-  ctx.lineTo(535, 520);
-  ctx.lineTo(368, 520);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  ctx.strokeStyle = "rgba(58, 52, 61, 0.09)";
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 7; i += 1) {
-    ctx.beginPath();
-    ctx.moveTo(185 + i * 64, 520);
-    ctx.lineTo(330 + i * 18, 430);
-    ctx.stroke();
+  ctx.fillStyle = "#2a3755";
+  ctx.fillRect(0, 185, canvas.width, 65);
+  ctx.fillStyle = "#465677";
+  ctx.fillRect(0, 182, canvas.width, 4);
+  for (let x = -20; x < canvas.width; x += 52) {
+    ctx.fillStyle = "#151d34";
+    ctx.fillRect(x, 196, 42, 2);
+    ctx.fillRect(x + 20, 186, 2, 60);
   }
-  ctx.restore();
-
-  for (let i = 0; i < 22; i += 1) {
-    const depth = 0.48 + (i % 6) * 0.1;
-    const px = (i * 83 + time * (12 + depth * 23)) % (canvas.width + 90) - 45;
-    const py = (i * 41 + time * (22 + depth * 18)) % 490;
-    const size = 2.8 + depth * 4.6;
-    ctx.save();
-    ctx.translate(Math.round(px), Math.round(py));
-    ctx.rotate(time * (0.35 + depth * 0.6) + i);
-    ctx.globalAlpha = 0.18 + depth * 0.35;
-    ctx.fillStyle = i % 4 === 0 ? "#ff9eb2" : i % 3 === 0 ? "#e15b7d" : "#aa274c";
-    ctx.beginPath();
-    ctx.moveTo(0, -size * 0.72);
-    ctx.bezierCurveTo(size * 0.88, -size * 0.35, size * 0.7, size * 0.5, 0, size * 0.75);
-    ctx.bezierCurveTo(-size * 0.7, size * 0.5, -size * 0.88, -size * 0.35, 0, -size * 0.72);
-    ctx.fill();
-    ctx.restore();
+  for (let x = 24; x < canvas.width; x += 78) {
+    ctx.fillStyle = "rgba(242, 225, 178, 0.17)";
+    ctx.fillRect(x, 129, 47, 52);
+    ctx.fillStyle = "rgba(21, 27, 53, 0.65)";
+    ctx.fillRect(x + 3, 132, 41, 46);
   }
 
+  const p1 = app.selectedCharacter;
+  const p2 = p1 ? chooseOpponent(p1.id) : null;
+  if (p1) {
+    drawStudent(ctx, 258 + Math.sin(time * 2) * 3, 212, p1, {
+      state: "idle",
+      facing: 1,
+      scale: 1.6,
+      time
+    });
+  } else {
+    drawQuestionFighter(ctx, 258, time);
+  }
+  if (p2) {
+    drawStudent(ctx, 400 - Math.sin(time * 2) * 3, 212, p2, {
+      state: "idle",
+      facing: -1,
+      scale: 1.6,
+      time: time + 0.8
+    });
+  } else {
+    drawQuestionFighter(ctx, 400, time);
+  }
   ctx.save();
-  ctx.globalAlpha = 0.12 + pulse * 0.06;
-  ctx.strokeStyle = "#b3294f";
-  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.18;
+  ctx.fillStyle = "#ffcf3d";
   ctx.beginPath();
-  ctx.ellipse(414, 318, 245 + pulse * 10, 88 + pulse * 4, -0.2, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.moveTo(318, 38);
+  ctx.lineTo(345, 87);
+  ctx.lineTo(320, 84);
+  ctx.lineTo(306, 135);
+  ctx.lineTo(312, 80);
+  ctx.lineTo(285, 80);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 }
 

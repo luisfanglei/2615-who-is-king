@@ -63,7 +63,7 @@ def main() -> None:
       })
     """)
     assert picker["modalOpen"] and picker["title"] == "选择 AI 角色", picker
-    assert picker["choices"] == 14, picker
+    assert picker["choices"] == 15, picker
     screenshot(client, "/tmp/class-break-ai-opponent-picker.png")
 
     evaluate(client, "document.querySelector('[data-ai-character=\"xiaoming\"]').click()")

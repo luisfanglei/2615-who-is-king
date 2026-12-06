@@ -11,54 +11,39 @@
   <title>2615谁做王？ · Class Break Clash</title>
   <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=1.0.9">
+  <link rel="stylesheet" href="./styles.css?v=1.1.1">
 </head>
 <body>
   <div class="noise" aria-hidden="true"></div>
   <main id="app">
-    <section id="screen-title" class="screen active title-screen">
-      <div class="title-ambient" aria-hidden="true"></div>
-      <div class="title-stage">
-        <div class="title-menu-panel">
-          <p class="title-kicker">2615 · AFTER SCHOOL FIGHTING CLUB</p>
-          <h1 class="title-game-name">
-            <span>2615</span>
-            <strong>谁做王？</strong>
-          </h1>
-          <p class="title-tagline">铃响之前，决定今天谁站 C 位。</p>
-          <nav class="title-menu" aria-label="主菜单">
-            <button id="btn-start" class="title-menu-button primary" type="button">
-              <span>开始游戏</span><small>START</small>
-            </button>
-            <button class="title-menu-button" data-tutorial="1" type="button">
-              <span>新手训练</span><small>TUTORIAL</small>
-            </button>
-            <button class="title-menu-button" data-mode="roster" type="button">
-              <span>角色图鉴</span><small>ROSTER</small>
-            </button>
-            <button class="title-menu-button" data-open="help" type="button">
-              <span>操作说明</span><small>CONTROLS</small>
-            </button>
-            <button class="title-menu-button" data-open="settings" type="button">
-              <span>声音设置</span><small>SETTINGS</small>
-            </button>
-          </nav>
-            <div class="version-tag">OFFICIAL RELEASE · v1.0.9</div>
+    <section id="screen-title" class="screen active">
+      <div class="title-sky" aria-hidden="true">
+        <div class="cloud cloud-a"></div>
+        <div class="cloud cloud-b"></div>
+        <div class="sun"></div>
+      </div>
+      <div class="title-scanlines" aria-hidden="true"></div>
+      <div class="title-content">
+        <div class="eyebrow">AFTER CLASS · 班级格斗社</div>
+        <h1 class="game-logo">
+          <span class="logo-small">CLASS 2615 · AFTER SCHOOL</span>
+          <span class="logo-main">2615谁做王？</span>
+          <span class="logo-shadow">2615谁做王？</span>
+        </h1>
+        <p class="title-copy">铃响之前，决定今天谁站 C 位。</p>
+        <button id="btn-start" class="pixel-button primary huge" type="button">
+          <span class="button-icon">▶</span>
+          开始游戏
+        </button>
+        <div class="title-actions">
+          <button class="text-button" data-tutorial="1" type="button">新手训练</button>
+          <button class="text-button" data-open="help" type="button">操作说明</button>
+          <button class="text-button" data-open="settings" type="button">声音设置</button>
         </div>
-        <div class="title-hero-panel">
-          <div class="title-hero-meta">
-            <small>FEATURED FIGHTER</small>
-            <strong>小伟</strong>
-            <span>西装与玫瑰 · 爆发型</span>
-          </div>
-          <div class="title-anime-stage" aria-hidden="true">
-            <img class="title-xiaowei-art" src="./assets/xiaowei-anime-hero.svg" alt="">
-          </div>
-          <canvas id="title-canvas" width="760" height="520" aria-label="小伟动态角色展示"></canvas>
-          <div class="title-window-decor" aria-hidden="true">
-            <span>×</span><span>□</span><span>○</span>
-          </div>
-        </div>
+        <div class="version-tag">OFFICIAL RELEASE · v1.1.1</div>
+      </div>
+      <div class="title-fighters" aria-hidden="true">
+        <canvas id="title-canvas" width="640" height="250"></canvas>
       </div>
     </section>
 
@@ -400,6 +385,6 @@
   </template>
 
   <script src="./config.js"></script>
-  <script type="module" src="./src/game.js?v=1.0.9"></script>
+  <script type="module" src="./src/game.js?v=1.1.1"></script>
 </body>
 </html>
